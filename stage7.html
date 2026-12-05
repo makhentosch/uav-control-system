@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Этап 7 · Принятие решений</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Unbounded:wght@500;600&display=swap">
+<link rel="stylesheet" href="assets/css/style.css">
+<style>
+  .m-head { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 14px; align-items: start; }
+  .m-no { font-family: var(--font-display); font-size: 2rem; line-height: 1; color: var(--accent); }
+  .m-tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+  .m-tags span { font-size: .76rem; padding: 2px 9px; border-radius: 999px; border: 1px solid var(--line); color: var(--muted); }
+  #heat { image-rendering: pixelated; }
+</style>
+</head>
+<body>
+<script>window.PAGE_ID = 'stage7';</script>
+<header id="site-header"></header>
+<div class="wrap page-hero">
+  <div class="eyebrow">Этап 7 из 7</div>
+  <h1>Этап 7. Интеллектуальное принятие решений: методы ИИ</h1>
+  <p class="lead">Решения в системе принимают пять классов методов искусственного интеллекта. На этой странице каждый метод обучается и проверяется на конкретной задаче управления БПЛА, а для результата дан анализ. Как методы объединяются в работающую программу по блок-схеме (рисунок 2), показано на следующей странице.</p>
+  <ul class="task-list"><li>Машинное обучение</li><li>Глубокое обучение CNN–LSTM</li><li>Деревья решений</li><li>Нечёткая логика</li><li>Гибрид AI + EKF</li></ul>
+  <div class="table-wrap"><table>
+    <thead><tr><th>№</th><th>Класс методов ИИ</th><th>Алгоритм</th><th>Назначение / тип задачи</th></tr></thead>
+    <tbody>
+      <tr><td><a href="#m1">1</a></td><td>Машинное обучение (ML)</td><td>Линейная / полиномиальная регрессия, SVM</td><td>Прогнозирование параметров и траекторий</td></tr>
+      <tr><td><a href="#m2">2</a></td><td>Глубокое обучение (DL)</td><td>CNN–LSTM</td><td>Анализ временных рядов, прогноз природных процессов</td></tr>
+      <tr><td><a href="#m3">3</a></td><td>Деревья решений</td><td>Decision Tree, Random Forest, XGBoost</td><td>Классификация данных ДЗЗ и ГИС, оптимальных параметров</td></tr>
+      <tr><td><a href="#m4">4</a></td><td>Нечёткая логика</td><td>Нечёткие правила, система Мамдани</td><td>Оценка неопределённости, моделирование экспертных решений</td></tr>
+      <tr><td><a href="#m5">5</a></td><td>Гибридные подходы (AI + EKF)</td><td>CNN–LSTM + расширенный фильтр Калмана</td><td>Повышение устойчивости и точности моделей</td></tr>
+    </tbody>
+  </table></div>
+</div>
+
+<main class="wrap">
+  <!-- 1 -->
+  <section class="block" id="m1">
+    <div class="m-head"><span class="m-no">1</span><div><h2>Машинное обучение: регрессия и SVM</h2><div class="m-tags"><span>прогноз энергопотребления</span><span>выбор оптимальной скорости</span><span>классификация «стресс / норма»</span></div></div></div>
+    <div class="grid-2">
+      <div class="panel">
+        <h3>1а. Регрессия: мощность БПЛА от скорости полёта</h3>
+        <p class="small muted">Пример: 90 записей телеметрии (скорость, потребляемая мощность). У мультикоптера мощность сначала падает (растёт подъёмная эффективность), затем растёт из-за сопротивления воздуха, поэтому зависимость нелинейная. Обучение на 70% точек, проверка на 30%.</p>
+        <div class="controls"><div class="field"><div class="field-row"><span>Степень полинома (доп. модель)</span><output id="deg-out"></output></div><input type="range" id="deg" min="1" max="10" value="8"></div></div>
+        <div class="chart-box"><canvas id="reg-chart"></canvas></div>
+        <div class="table-wrap"><table id="reg-table"></table></div>
+      </div>
+      <div class="panel">
+        <h3>1б. SVM: зона поля «стресс / норма»</h3>
+        <p class="small muted">Признаки зоны: NDVI и температура полога (тепловизор). При стрессе устьица закрываются, растение хуже охлаждается, температура растёт. Линейный SVM (алгоритм Pegasos, hinge-loss) ищет разделяющую прямую с максимальным зазором.</p>
+        <div class="controls"><div class="field"><div class="field-row"><span>Регуляризация λ</span><output id="lam-out"></output></div><input type="range" id="lam" min="-4" max="0" step="0.5" value="-2"></div></div>
+        <div class="chart-box"><canvas id="svm-chart"></canvas></div>
+        <div class="metrics" id="svm-metrics"></div>
+      </div>
+    </div>
+    <div class="analysis" id="m1-analysis"></div>
+  </section>
+
+  <!-- 2 -->
+  <section class="block" id="m2">
+    <div class="m-head"><span class="m-no">2</span><div><h2>Глубокое обучение: CNN–LSTM для прогноза NDVI</h2><div class="m-tags"><span>временной ряд</span><span>прогноз на 7 суток</span><span>TensorFlow.js</span></div></div></div>
+    <div class="panel">
+      <p class="small muted">Пример: суточные ряды NDVI посевов пшеницы за сезон (1 мая – 27 сентября) на 6 полях вместе с температурой воздуха и осадками. Вход: окно 21 сутки × 4 признака (NDVI, температура, осадки, день сезона). Выход: приращение NDVI на 7 суток вперёд. Свёрточные слои выделяют локальные паттерны (реакцию на дождь, жару), LSTM запоминает фазу сезона. Обучение на 5 полях, проверка на шестом.</p>
+      <div class="controls"><button class="btn" id="dl-train" type="button">Обучить заново</button><span class="small muted" id="dl-status"></span></div>
+      <div class="grid-2">
+        <div><h3>Прогноз на тестовом поле (горизонт 7 сут.)</h3><div class="chart-box tall"><canvas id="dl-chart"></canvas></div></div>
+        <div style="display:grid;gap:12px;min-width:0"><h3>Кривая обучения</h3><div class="chart-box short"><canvas id="dl-loss"></canvas></div><div class="table-wrap"><table id="dl-table"></table></div></div>
+      </div>
+      <div class="analysis" id="m2-analysis"></div>
+    </div>
+  </section>
+
+  <!-- 3 -->
+  <section class="block" id="m3">
+    <div class="m-head"><span class="m-no">3</span><div><h2>Деревья решений: классификация данных ДЗЗ</h2><div class="m-tags"><span>Sentinel-2</span><span>6 классов покрова</span><span>подбор глубины дерева</span></div></div></div>
+    <div class="panel">
+      <p class="small muted">Пример: 1800 пикселей снимка Sentinel-2 района с признаками B2 (синий), B3 (зелёный), B4 (красный), B8 (NIR), B11 (SWIR), NDVI и NDWI. Классы: вода, почва, здоровые посевы, посевы со стрессом, лесополоса, застройка. Сравниваются одиночное дерево CART, Random Forest (40 деревьев) и градиентный бустинг в стиле XGBoost (softmax, градиенты второго порядка, регуляризация λ).</p>
+      <div class="controls"><button class="btn ghost" id="dt-run" type="button">Пересчитать</button></div>
+      <div class="grid-2">
+        <div style="display:grid;gap:12px;min-width:0"><div class="table-wrap"><table id="dt-table"></table></div><h3>Важность признаков</h3><div class="chart-box short"><canvas id="dt-imp"></canvas></div></div>
+        <div style="display:grid;gap:12px;min-width:0"><h3>Оптимальная глубина дерева</h3><div class="chart-box short"><canvas id="dt-depth"></canvas></div><h3>Матрица ошибок (лучшая модель)</h3><div class="table-wrap"><table id="dt-conf"></table></div></div>
+      </div>
+      <div class="analysis" id="m3-analysis"></div>
+    </div>
+  </section>
+
+  <!-- 4 -->
+  <section class="block" id="m4">
+    <div class="m-head"><span class="m-no">4</span><div><h2>Нечёткая логика: система Мамдани для оценки риска полёта</h2><div class="m-tags"><span>экспертные правила</span><span>неопределённость</span><span>дефаззификация центроидом</span></div></div></div>
+    <div class="panel">
+      <p class="small muted">Пилот-эксперт решает «лететь или нет» по нечётким понятиям: «ветер сильный», «заряд низкий», «видимость плохая». Система Мамдани формализует эти знания: фаззификация → правила (И = min) → импликация min → агрегация max → центроид.</p>
+      <div class="controls">
+        <div class="field"><div class="field-row"><span>Ветер</span><output id="fz-wind-out"></output></div><input type="range" id="fz-wind" min="0" max="20" step="0.5" value="9"></div>
+        <div class="field"><div class="field-row"><span>Заряд АКБ</span><output id="fz-bat-out"></output></div><input type="range" id="fz-bat" min="0" max="100" value="45"></div>
+        <div class="field"><div class="field-row"><span>Видимость</span><output id="fz-vis-out"></output></div><input type="range" id="fz-vis" min="0" max="10" step="0.5" value="6"></div>
+      </div>
+      <div class="grid-2">
+        <div style="display:grid;gap:12px;min-width:0"><div class="metrics" id="fz-metrics"></div><h3>Выходное нечёткое множество «риск» и центроид</h3><div class="chart-box short"><canvas id="fz-out"></canvas></div><h3>Функции принадлежности входов</h3><div class="chart-box short"><canvas id="fz-mf"></canvas></div></div>
+        <div style="display:grid;gap:12px;min-width:0"><h3>Поверхность решения: ветер × заряд (видимость фиксирована)</h3><div class="canvas-box"><canvas id="heat"></canvas><div class="canvas-cap">По горизонтали — ветер 0…20 м/с, по вертикали — заряд 100…0%. Зелёный — низкий риск, красный — высокий. Крестик — текущие значения.</div></div><div class="table-wrap"><table id="fz-rules"></table></div></div>
+      </div>
+      <div class="analysis" id="m4-analysis"></div>
+    </div>
+  </section>
+
+  <!-- 5 -->
+  <section class="block" id="m5">
+    <div class="m-head"><span class="m-no">5</span><div><h2>Гибридный подход: CNN–LSTM + расширенный фильтр Калмана</h2><div class="m-tags"><span>сопровождение БПЛА</span><span>зашумлённый GPS</span><span>манёвры</span></div></div></div>
+    <div class="panel">
+      <p class="small muted">Пример: оценка положения манёврирующего БПЛА по GPS с шумом σ = 2,5 м (2 Гц). EKF с моделью постоянной скорости запаздывает на поворотах. Нейросеть CNN–LSTM обучена на траекториях с манёврами и по бортовым датчикам (компас, гироскоп, указатель воздушной скорости) за последние 4 с предсказывает смещение за следующие 0,5 с. Её прогноз скорости подаётся в EKF как дополнительное (псевдо)измерение с дисперсией, оценённой на валидации. EKF объединяет его с GPS и моделью движения.</p>
+      <div class="controls"><button class="btn" id="hy-train" type="button">Обучить заново</button><span class="small muted" id="hy-status"></span></div>
+      <div class="grid-2">
+        <div><h3>Тестовая траектория</h3><div class="chart-box tall"><canvas id="hy-chart"></canvas></div></div>
+        <div style="display:grid;gap:12px;min-width:0"><h3>Ошибка положения (40 тестовых траекторий)</h3><div class="chart-box short"><canvas id="hy-bar"></canvas></div><div class="table-wrap"><table id="hy-table"></table></div></div>
+      </div>
+      <div class="analysis" id="m5-analysis"></div>
+    </div>
+  </section>
+</main>
+<nav id="pager"></nav>
+<footer id="site-footer"></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.17.0/dist/tf.min.js"></script>
+<script src="assets/js/core.js"></script>
+<script src="assets/js/ml.js"></script>
+<script src="assets/js/nn.js"></script>
+<script src="assets/js/methods.js"></script>
+</body>
+</html>

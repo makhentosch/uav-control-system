@@ -1,0 +1,386 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>ИИСУ БПЛА</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Unbounded:wght@500;600&display=swap">
+<link rel="stylesheet" href="assets/css/style.css">
+<style>
+  .scheme-box { overflow-x: auto; border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); }
+  .scheme { display: block; min-width: 760px; width: 100%; height: auto; }
+  .scheme text { font-family: var(--font-body); fill: var(--fg); }
+  .scheme .n-stage rect { fill: var(--surface); stroke: var(--accent); stroke-width: 2; }
+  .scheme .n-stage .num { fill: var(--accent); font-family: var(--font-display); font-size: 11px; font-weight: 600; }
+  .scheme a:hover .n-stage rect, .scheme a:focus .n-stage rect { fill: var(--accent-soft); }
+  .scheme .n-in rect { fill: var(--surface-2); stroke: var(--muted); stroke-dasharray: 5 4; stroke-width: 1.3; }
+  .scheme .n-out rect { fill: var(--surface-2); stroke: var(--wheat); stroke-width: 2; }
+  .scheme .bar rect { fill: var(--accent); }
+  .scheme .bar text { fill: var(--accent-ink); font-family: var(--font-display); font-weight: 600; font-size: 15px; }
+  .scheme .bar2 rect { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1.5; }
+  .scheme .bar2 text { font-family: var(--font-display); font-weight: 600; font-size: 14px; fill: var(--fg); }
+  .scheme .edge { stroke: var(--muted); stroke-width: 1.5; fill: none; marker-end: url(#ah); }
+  .scheme .edge.hot { stroke: var(--accent); }
+  .scheme .lbl { font-size: 10.5px; fill: var(--muted); }
+  .stage-cards { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+  @media (max-width: 960px) { .stage-cards { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 560px) { .stage-cards { grid-template-columns: minmax(0, 1fr); } }
+  .stage-card { display: grid; grid-template-rows: auto auto 1fr auto; gap: 8px; text-decoration: none; color: var(--fg);
+    background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; }
+  .stage-card:hover { border-color: var(--accent); }
+  .stage-card .no { font-family: var(--font-display); font-size: 1.6rem; color: var(--accent); line-height: 1; }
+  .stage-card p { color: var(--muted); font-size: .87rem; }
+  .stage-card .go { font-size: .82rem; font-weight: 600; color: var(--accent); }
+  .func-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; counter-reset: f; padding: 0; margin: 0; list-style: none; }
+  .func-list li { border-top: 2px solid var(--accent); padding-top: 8px; font-size: .9rem; }
+  .func-list li b { display: block; font-family: var(--font-mono); color: var(--accent); font-size: .78rem; }
+</style>
+</head>
+<body>
+<script>window.PAGE_ID = 'stage1';</script>
+<header id="site-header"></header>
+<div class="wrap page-hero">
+  <div class="eyebrow">Этап 1 из 7 · проектирование интеллектуальных систем управления</div>
+  <h1>Этап 1. Сбор и подготовка данных, программное обеспечение</h1>
+  <p class="lead">Веб-приложение моделирует интеллектуальную систему управления агромониторинговым БПЛА над опытным полем 1000 × 800 м в районе пос. Шортанды (Акмолинская область). Система построена по 7-этапной схеме (рисунок 1): каждый этап — отдельная страница, кнопка внизу ведёт к следующему. На первом этапе система собирает данные с камер, GPS и карты, описывает датасеты, удаляет шум, нормализует признаки и корректирует GPS-трек.</p>
+  <ul class="task-list"><li>Сбор данных с камер и датчиков</li><li>Применение датасета</li><li>Удаление шума (фильтрация)</li><li>Нормализация данных</li><li>Обработка изображений (OpenCV)</li><li>Коррекция данных GPS</li><li>Коррекция ошибок</li></ul>
+</div>
+
+<main class="wrap">
+  <section class="block">
+    <div class="block-head">
+      <h2>1.1. Архитектура системы (рисунок 1)</h2>
+      <p>Центральное звено — интеллектуальная информационная система: она получает потоки данных, раздаёт их этапам и собирает отчёты. Нажмите на любой этап схемы, чтобы открыть его страницу. Ниже на этой странице — сбор входных данных и их подготовка (этап 1).</p>
+    </div>
+    <div class="scheme-box">
+      <svg class="scheme" viewBox="0 0 1000 560" role="img" aria-label="Схема интеллектуальной системы управления БПЛА из семи этапов">
+        <defs>
+          <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+            <path d="M0,0 L10,5 L0,10 z" style="fill: var(--muted)"></path>
+          </marker>
+        </defs>
+        <!-- рёбра -->
+        <path class="edge" d="M115 76 V150 H226"></path><text class="lbl" x="122" y="120">Desired functionality</text>
+        <path class="edge" d="M210 46 H466"></path><text class="lbl" x="300" y="40">поток кадров</text>
+        <path class="edge" d="M650 46 H786"></path><text class="lbl" x="664" y="40">Progress reports</text>
+        <path class="edge hot" d="M320 182 V246"></path><text class="lbl" x="327" y="222">Documentation</text>
+        <path class="edge" d="M410 140 H560 V88"></path><text class="lbl" x="420" y="133">Existing documentation</text>
+        <path class="edge" d="M560 88 V246"></path><text class="lbl" x="566" y="196">необходимые ресурсы</text>
+        <path class="edge" d="M730 118 V80 H786"></path><text class="lbl" x="738" y="104">ОТЧЁТЫ</text>
+        <path class="edge hot" d="M730 186 V246"></path><text class="lbl" x="737" y="222">Existing Models</text>
+        <path class="edge" d="M900 228 V80"></path><text class="lbl" x="906" y="160">ОТЧЁТЫ</text>
+        <path class="edge" d="M800 276 H818"></path>
+        <path class="edge" d="M190 375 H216"></path>
+        <path class="edge hot" d="M300 306 V336"></path><text class="lbl" x="306" y="324">Version specs</text>
+        <path class="edge" d="M390 372 H446"></path>
+        <path class="edge hot" d="M535 306 V336"></path><text class="lbl" x="541" y="324">Design specs</text>
+        <path class="edge" d="M620 372 H696"></path><text class="lbl" x="624" y="365">манёвры</text>
+        <path class="edge hot" d="M785 306 V336"></path><text class="lbl" x="791" y="324">ограничения</text>
+        <path class="edge" d="M300 406 V466"></path><text class="lbl" x="306" y="440">библиотеки, характеристики</text>
+        <path class="edge" d="M535 406 V466"></path><text class="lbl" x="541" y="440">манёвры в реальном времени</text>
+        <path class="edge" d="M785 406 V456"></path><text class="lbl" x="791" y="436">аппаратные характеристики</text>
+        <path class="edge" d="M870 372 H960 V290"></path><text class="lbl" x="880" y="392">Спецификация</text>
+
+        <!-- центральные шины -->
+        <g class="bar"><rect x="110" y="248" width="690" height="56" rx="10"></rect><text x="455" y="282" text-anchor="middle">Интеллектуальная информационная система</text></g>
+        <g class="bar2"><rect x="110" y="468" width="540" height="52" rx="10"></rect><text x="380" y="499" text-anchor="middle">ИНТЕЛЛЕКТУАЛЬНОЕ УПРАВЛЕНИЕ</text></g>
+
+        <!-- входы и выходы -->
+        <a href="#camera"><g class="n-in"><rect x="20" y="18" width="190" height="58" rx="8"></rect><text x="115" y="42" text-anchor="middle" font-size="12">Вход: поток данных</text><text x="115" y="60" text-anchor="middle" font-size="12">с камеры</text></g></a>
+        <a href="#map"><g class="n-in"><rect x="18" y="338" width="172" height="74" rx="8"></rect><text x="104" y="366" text-anchor="middle" font-size="12">Вход: карта,</text><text x="104" y="384" text-anchor="middle" font-size="12">позиция, цель</text></g></a>
+        <a href="#gps"><g class="n-in"><rect x="680" y="458" width="300" height="70" rx="8"></rect><text x="830" y="485" text-anchor="middle" font-size="12">Вход: GPS, препятствия</text><text x="830" y="505" text-anchor="middle" font-size="12">Выход: прогноз, обучение</text></g></a>
+        <a href="program.html#result"><g class="n-out"><rect x="790" y="18" width="190" height="58" rx="8"></rect><text x="885" y="42" text-anchor="middle" font-size="12" font-weight="600">Создание</text><text x="885" y="60" text-anchor="middle" font-size="12" font-weight="600">локальной карты</text></g></a>
+
+        <!-- этапы -->
+        <a href="#prep"><g class="n-stage"><rect x="230" y="110" width="180" height="72" rx="9"></rect><text class="num" x="244" y="132">ЭТАП 1</text><text x="244" y="152" font-size="12.5" font-weight="600">Подготовка данных</text><text x="244" y="170" font-size="12.5" font-weight="600">и ПО</text></g></a>
+        <a href="stage4.html"><g class="n-stage"><rect x="470" y="18" width="180" height="70" rx="9"></rect><text class="num" x="484" y="40">ЭТАП 4</text><text x="484" y="60" font-size="12.5" font-weight="600">Обнаружение</text><text x="484" y="77" font-size="12.5" font-weight="600">объектов</text></g></a>
+        <a href="stage5.html"><g class="n-stage"><rect x="640" y="118" width="180" height="68" rx="9"></rect><text class="num" x="654" y="140">ЭТАП 5</text><text x="654" y="160" font-size="12.5" font-weight="600">Построение карты</text><text x="654" y="177" font-size="11" class="lbl">SLAM, 2D/3D</text></g></a>
+        <a href="stage6.html"><g class="n-stage"><rect x="820" y="228" width="160" height="62" rx="9"></rect><text class="num" x="834" y="250">ЭТАП 6</text><text x="834" y="270" font-size="12.5" font-weight="600">Изменение</text><text x="834" y="284" font-size="12.5" font-weight="600">координат</text></g></a>
+        <a href="stage2.html"><g class="n-stage"><rect x="220" y="338" width="170" height="68" rx="9"></rect><text class="num" x="234" y="360">ЭТАП 2</text><text x="234" y="380" font-size="12.5" font-weight="600">Генерация</text><text x="234" y="397" font-size="12.5" font-weight="600">траектории</text></g></a>
+        <a href="stage3.html"><g class="n-stage"><rect x="450" y="338" width="170" height="68" rx="9"></rect><text class="num" x="464" y="360">ЭТАП 3</text><text x="464" y="380" font-size="12.5" font-weight="600">Управление</text><text x="464" y="397" font-size="12.5" font-weight="600">полётом</text></g></a>
+        <a href="stage7.html"><g class="n-stage"><rect x="700" y="338" width="170" height="68" rx="9"></rect><text class="num" x="714" y="360">ЭТАП 7</text><text x="714" y="380" font-size="12.5" font-weight="600">Принятие</text><text x="714" y="397" font-size="12.5" font-weight="600">решений</text></g></a>
+      </svg>
+    </div>
+  </section>
+
+
+  <section class="block">
+    <div class="block-head">
+      <h2>1.2. Что делает система</h2>
+      <p>Семь функций системы, которые последовательно раскрываются на страницах приложения.</p>
+    </div>
+    <ol class="func-list">
+      <li><b>01 · сбор</b>Собирает данные с камеры, GPS и карты, описывает датасеты и их применение</li>
+      <li><b>02 · обработка</b>Фильтрует шум, нормализует признаки, корректирует GPS</li>
+      <li><b>03 · анализ</b>Строит траектории, карту (SLAM) и переводит координаты</li>
+      <li><b>04 · методы ИИ</b>Регрессия, SVM, деревья решений, CNN–LSTM, нечёткая логика, EKF</li>
+      <li><b>05 · решения</b>Нечёткий вывод и прогноз CNN–LSTM–EKF выбирают действие</li>
+      <li><b>06 · управление</b>PID-регулятор ведёт дрон по траектории в реальном времени</li>
+      <li><b>07 · NDVI</b>Вычисляет NDVI и включает съёмку только над зонами фитостресса</li>
+    </ol>
+  </section>
+
+
+  <section class="block" id="dataset">
+    <div class="block-head">
+      <h2>1.3. Датасеты и их применение</h2>
+      <p>Модели ИИ обучаются на открытых наборах данных и на собственных снимках опытного поля. Для каждого набора указаны объём, решаемая задача и особенности, которые учитываются при подготовке.</p>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr><th>Датасет</th><th>Тип данных</th><th>Объём</th><th>Где применяется</th><th>Особенности применения</th></tr></thead>
+        <tbody>
+          <tr><td><b>VisDrone2019-DET</b></td><td>Аэроснимки RGB с разметкой bbox</td><td>10 209 изображений, 10 классов</td><td>Этап 4: дообучение YOLOv8</td><td>Много мелких объектов, перекрытия, дисбаланс классов → аугментация mosaic и увеличенный imgsz</td></tr>
+          <tr><td><b>Sentinel-2 L2A</b></td><td>Мультиспектральные снимки, 13 каналов</td><td>Сцены 10–60 м/пиксель, повтор 5 сут</td><td>NDVI, методы ИИ №2 и №3</td><td>Облачность (маска SCL), каналы B4 (665 нм) и B8 (842 нм) для NDVI, атмосферная коррекция уже выполнена</td></tr>
+          <tr><td><b>PlantVillage</b></td><td>Фото листьев здоровых и больных растений</td><td>≈54 тыс. изображений, 38 классов</td><td>Классификация фитостресса</td><td>Снято в лабораторных условиях → нужен перенос обучения на полевые снимки</td></tr>
+          <tr><td><b>Собственный датасет поля</b></td><td>Кадры RGB + NIR/Red с БПЛА, GPS-метки, телеметрия</td><td>Генерируется в приложении</td><td>Этапы 1, 4, 5, 7, NDVI</td><td>Синтетическая разметка известна точно → можно посчитать IoU, Precision, Recall</td></tr>
+          <tr><td><b>Журналы полётов (телеметрия)</b></td><td>Скорость, высота, заряд, ветер</td><td>Ряды 10 Гц</td><td>Методы ИИ №1, №4, №5</td><td>Выбросы и пропуски → фильтрация и интерполяция на этапе 1</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="grid-2">
+      <div class="panel flat">
+        <h3>Разбиение данных</h3>
+        <div class="chart-box short"><canvas id="split-chart"></canvas></div>
+        <p class="small muted">Стратифицированное разбиение 70 / 15 / 15 сохраняет долю каждого класса во всех выборках.</p>
+      </div>
+      <div class="panel flat prose">
+        <h3>Подготовка датасета</h3>
+        <ul>
+          <li>Разметка в формате YOLO: <code>class x_c y_c w h</code>, координаты нормированы на 0…1.</li>
+          <li>Аугментация: повороты, отражения, изменение яркости, mosaic, имитация размытия движения.</li>
+          <li>Нормализация каналов в диапазон 0…1, для телеметрии — z-оценка.</li>
+          <li>Привязка каждого кадра к времени и GPS-позиции для последующего картирования.</li>
+          <li>Контроль качества: отбраковка смазанных кадров по дисперсии лапласиана.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+
+  <section class="block" id="camera">
+    <div class="block-head">
+      <h2>1.4. Поток данных с камеры</h2>
+      <p>Бортовая камера передаёт кадры в реальном времени. Ниже — модель видеопотока при полёте над полем: кадр сдвигается со скоростью БПЛА, поверх выводится телеметрия.</p>
+    </div>
+    <div class="split">
+      <div class="panel">
+        <div class="controls">
+          <button class="btn" id="cam-toggle" type="button">Пауза</button>
+          <div class="field"><div class="field-row"><span>Скорость полёта</span><output id="cam-speed-out"></output></div><input type="range" id="cam-speed" min="2" max="15" step="1" value="8"></div>
+          <div class="field"><div class="field-row"><span>Высота</span><output id="cam-alt-out"></output></div><input type="range" id="cam-alt" min="20" max="120" step="5" value="40"></div>
+        </div>
+        <div class="canvas-box"><canvas id="cam"></canvas></div>
+        <div class="metrics" id="cam-metrics"></div>
+      </div>
+      <div class="panel prose">
+        <h3>Параметры камер</h3>
+        <div class="table-wrap"><table>
+          <tr><th></th><th>RGB</th><th>Мультиспектр.</th></tr>
+          <tr><td>Разрешение</td><td class="num">1920×1080</td><td class="num">1600×1300</td></tr>
+          <tr><td>Частота</td><td class="num">30 кадр/с</td><td class="num">1 кадр/с</td></tr>
+          <tr><td>Поле зрения</td><td class="num">84°</td><td class="num">62,7°</td></tr>
+          <tr><td>Каналы</td><td>R, G, B</td><td>G 560, R 650, RE 730, NIR 860 нм</td></tr>
+        </table></div>
+        <h3>Особенности потока</h3>
+        <ul>
+          <li>Сырой поток RGB 1920×1080×3×30 ≈ 187 МБ/с, поэтому передаётся в H.264 (≈8 Мбит/с).</li>
+          <li>Смаз при движении: выдержка должна быть короче GSD / v.</li>
+          <li>Задержка канала 80–200 мс учитывается регулятором на этапе 3.</li>
+          <li>Пропуск кадра обрабатывается веткой <code>continue</code> алгоритма на этапе 7.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+
+  <section class="block" id="map">
+    <div class="block-head">
+      <h2>1.5. Карта, положение и цель</h2>
+      <p>Карта района задаётся в GeoJSON (WGS-84): граница поля, точка взлёта, цель, препятствия и запретная зона. Из неё этап 2 строит сетку занятости для поиска пути.</p>
+    </div>
+    <div class="split">
+      <div class="panel">
+        <div class="canvas-box"><canvas id="map-cv"></canvas></div>
+        <div class="legend">
+          <span><i style="background:#c9b458"></i>Поле</span><span><i style="background:#2f6b34"></i>Лесополоса</span>
+          <span><i style="background:#7b8794"></i>Ангар / ЛЭП</span><span><i style="background:rgba(200,40,40,.35)"></i>Запретная зона</span>
+          <span><i style="background:#0e6a86"></i>Старт</span><span><i style="background:#e4572e"></i>Цель</span>
+        </div>
+      </div>
+      <div class="panel">
+        <h3>Фрагмент GeoJSON</h3>
+        <pre class="code" id="geojson" style="max-height:330px"></pre>
+      </div>
+    </div>
+  </section>
+
+
+  <section class="block" id="gps">
+    <div class="block-head">
+      <h2>1.6. Данные GPS</h2>
+      <p>Приёмник выдаёт сообщения NMEA 0183 с частотой 5–10 Гц. Парсер ниже разбирает строки GGA и RMC и проверяет контрольную сумму. Можно вставить свои строки.</p>
+    </div>
+    <div class="grid-2">
+      <div class="panel">
+        <label class="field" for="nmea">Сообщения NMEA</label>
+        <textarea id="nmea" rows="6" spellcheck="false"></textarea>
+        <div class="controls"><button class="btn" id="nmea-parse" type="button">Разобрать</button><button class="btn ghost" id="nmea-gen" type="button">Сгенерировать новые</button></div>
+        <div class="table-wrap"><table id="nmea-out"></table></div>
+      </div>
+      <div class="panel">
+        <h3>Погрешность одиночного GPS за 60 с</h3>
+        <div class="chart-box"><canvas id="gps-chart"></canvas></div>
+        <p class="small muted">Типовая погрешность автономного GNSS-приёмника 1,5–3 м (CEP), растёт при увеличении HDOP. Поэтому на этапах 1 и 6 координаты фильтруются, а на этапе 6 применяется дифференциальная поправка.</p>
+      </div>
+    </div>
+  </section>
+
+
+  <section class="block">
+    <div class="block-head"><h2>1.7. Сводка потоков данных</h2></div>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Источник</th><th>Частота</th><th>Формат</th><th>Потребители</th></tr></thead>
+      <tbody>
+        <tr><td>Камера RGB</td><td class="num">30 Гц</td><td>H.264 → кадры BGR (OpenCV)</td><td>Этапы 1, 4, 5, 7</td></tr>
+        <tr><td>Мультиспектральная камера</td><td class="num">1 Гц</td><td>TIFF 16 бит, каналы Red/NIR</td><td>NDVI, этап 7</td></tr>
+        <tr><td>GPS</td><td class="num">5–10 Гц</td><td>NMEA 0183 (GGA, RMC)</td><td>Этапы 1, 3, 6, 7</td></tr>
+        <tr><td>Карта / цель</td><td>при запуске</td><td>GeoJSON, WGS-84</td><td>Этапы 2, 5, 6</td></tr>
+        <tr><td>IMU / одометрия</td><td class="num">100 Гц</td><td>MAVLink</td><td>Этапы 3, 5</td></tr>
+        <tr><td>Датасеты</td><td>офлайн</td><td>YOLO txt, GeoTIFF, CSV</td><td>Обучение моделей ИИ</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+  <section class="block">
+    <div class="block-head"><h2 id="prep">1.8. Программное обеспечение</h2><p>Состав ПО бортовой и наземной частей системы.</p></div>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Компонент</th><th>Средство</th><th>Назначение в системе</th></tr></thead>
+      <tbody>
+        <tr><td>Язык</td><td>Python 3.11, JavaScript (ES2020)</td><td>Обучение моделей и бортовые скрипты; веб-интерфейс и расчёты в браузере</td></tr>
+        <tr><td>Компьютерное зрение</td><td>OpenCV 4.9</td><td>Захват потока, фильтрация, морфология, геометрия камеры</td></tr>
+        <tr><td>Детекция объектов</td><td>Ultralytics YOLOv8, PyTorch 2</td><td>Обнаружение объектов на кадрах (этап 4)</td></tr>
+        <tr><td>Машинное обучение</td><td>scikit-learn, XGBoost</td><td>Регрессия, SVM, деревья решений</td></tr>
+        <tr><td>Глубокое обучение</td><td>TensorFlow / Keras, TensorFlow.js</td><td>CNN–LSTM для временных рядов</td></tr>
+        <tr><td>Фильтрация, нечёткая логика</td><td>FilterPy, scikit-fuzzy</td><td>Калман / EKF, системы Мамдани</td></tr>
+        <tr><td>Геодезия, ГИС</td><td>pyproj, GDAL / rasterio</td><td>Преобразование координат, работа со снимками</td></tr>
+        <tr><td>Автопилот</td><td>PX4 / ArduPilot, MAVSDK, ROS 2</td><td>Передача команд управления, телеметрия</td></tr>
+        <tr><td>Визуализация</td><td>Chart.js, Canvas 2D</td><td>Графики и карты в веб-приложении</td></tr>
+      </tbody>
+    </table></div>
+  </section>
+
+
+  <section class="block">
+    <div class="block-head"><h2>1.9. Удаление шума на кадре камеры</h2><p>К кадру добавляется гауссов шум сенсора и импульсный шум «соль-перец» (сбои передачи). Затем применяется выбранный фильтр. Качество оценивается по PSNR относительно чистого кадра.</p></div>
+    <div class="panel">
+      <div class="controls">
+        <div class="field"><div class="field-row"><span>Гауссов шум, σ</span><output id="sigma-out"></output></div><input type="range" id="sigma" min="0" max="50" value="20"></div>
+        <div class="field"><div class="field-row"><span>Соль-перец</span><output id="sp-out"></output></div><input type="range" id="sp" min="0" max="15" value="4"></div>
+        <div class="field"><span>Фильтр</span>
+          <select id="filter">
+            <option value="mean3">Усредняющий 3×3 (cv2.blur)</option>
+            <option value="gauss5">Гауссов 5×5 (cv2.GaussianBlur)</option>
+            <option value="median3" selected>Медианный 3×3 (cv2.medianBlur)</option>
+            <option value="median5">Медианный 5×5</option>
+            <option value="combo">Медианный 3×3 + Гауссов 5×5</option>
+          </select></div>
+        <button class="btn ghost" id="new-frame" type="button">Новый кадр</button>
+      </div>
+      <div class="grid-3">
+        <div class="canvas-box"><canvas id="c-orig"></canvas><div class="canvas-cap">Исходный кадр</div></div>
+        <div class="canvas-box"><canvas id="c-noisy"></canvas><div class="canvas-cap">С шумом</div></div>
+        <div class="canvas-box"><canvas id="c-filt"></canvas><div class="canvas-cap">После фильтра</div></div>
+      </div>
+      <div class="metrics" id="den-metrics"></div>
+      <div class="grid-2">
+        <div><h3>PSNR всех фильтров при текущем шуме</h3><div class="chart-box short"><canvas id="psnr-chart"></canvas></div></div>
+        <div class="analysis" id="den-analysis"></div>
+      </div>
+    </div>
+  </section>
+
+
+  <section class="block">
+    <div class="block-head"><h2>1.10. Нормализация данных датчиков</h2><p>Признаки телеметрии измеряются в разных единицах и масштабах. Без нормализации признак с большими значениями (высота) подавляет остальные при обучении.</p></div>
+    <div class="panel">
+      <div class="controls">
+        <div class="seg" id="norm-mode">
+          <button type="button" data-value="raw" aria-pressed="false">Исходные</button>
+          <button type="button" data-value="minmax" aria-pressed="true">Min-Max [0, 1]</button>
+          <button type="button" data-value="z" aria-pressed="false">Z-оценка</button>
+          <button type="button" data-value="robust" aria-pressed="false">Робастная (медиана / IQR)</button>
+        </div>
+      </div>
+      <div class="split">
+        <div class="chart-box tall"><canvas id="norm-chart"></canvas></div>
+        <div class="table-wrap"><table id="norm-table"></table></div>
+      </div>
+      <p class="small muted" id="norm-formula"></p>
+    </div>
+  </section>
+
+
+  <section class="block">
+    <div class="block-head"><h2>1.11. Коррекция GPS-трека и ошибок</h2><p>Измерения GPS (5 Гц) содержат шум, выбросы из-за многолучёвости и пропуски. Конвейер коррекции: отбраковка по допустимой скорости, интерполяция пропусков, фильтр Калмана с моделью постоянной скорости.</p></div>
+    <div class="panel">
+      <div class="controls">
+        <div class="field"><div class="field-row"><span>Шум GPS, σ</span><output id="gsig-out"></output></div><input type="range" id="gsig" min="0.5" max="6" step="0.5" value="2.5"></div>
+        <div class="field"><div class="field-row"><span>Выбросы</span><output id="gout-out"></output></div><input type="range" id="gout" min="0" max="10" value="4"></div>
+        <div class="field"><div class="field-row"><span>Пропуски</span><output id="gdrop-out"></output></div><input type="range" id="gdrop" min="0" max="20" value="8"></div>
+        <button class="btn ghost" id="gps-new" type="button">Новая реализация</button>
+      </div>
+      <div class="split">
+        <div class="canvas-box"><canvas id="gps-cv"></canvas>
+          <div class="legend" style="margin-top:6px"><span><i style="background:#111"></i>Истинный путь</span><span><i style="background:#e4572e"></i>Сырые GPS</span><span><i style="background:#9b5de5"></i>Отбракованные</span><span><i style="background:#0e9ad1"></i>После коррекции</span></div>
+        </div>
+        <div style="display:grid;gap:12px;min-width:0">
+          <div class="metrics" id="gps-metrics"></div>
+          <div class="chart-box short"><canvas id="gps-err"></canvas></div>
+        </div>
+      </div>
+      <div class="analysis" id="gps-analysis"></div>
+    </div>
+  </section>
+
+
+  <section class="block">
+    <details>
+      <summary>Код на Python (OpenCV): предобработка кадров потока</summary>
+      <div class="inner">
+<pre class="code">import cv2, numpy as np
+
+cap = cv2.VideoCapture("rtsp://192.168.144.25:8554/main")   # поток с камеры БПЛА
+while True:
+    ok, frame = cap.read()
+    if not ok:
+        continue                                    # пропуск кадра
+    # 1. контроль качества: смазанные кадры отбрасываем
+    sharp = cv2.Laplacian(cv2.cvtColor(frame, cv2.COLOR_BGR2GRAY), cv2.CV_64F).var()
+    if sharp &lt; 60:
+        continue
+    # 2. удаление импульсного и гауссова шума
+    clean = cv2.medianBlur(frame, 3)
+    clean = cv2.GaussianBlur(clean, (5, 5), 0)
+    # 3. выравнивание яркости (CLAHE в канале L)
+    lab = cv2.cvtColor(clean, cv2.COLOR_BGR2LAB)
+    l, a, b = cv2.split(lab)
+    l = cv2.createCLAHE(clipLimit=2.0, tileGridSize=(8, 8)).apply(l)
+    clean = cv2.cvtColor(cv2.merge((l, a, b)), cv2.COLOR_LAB2BGR)
+    # 4. нормализация для нейросети
+    x = cv2.resize(clean, (640, 640)).astype(np.float32) / 255.0</pre>
+        <p class="small muted">Полный скрипт: <code>python/stage1_preprocess.py</code>.</p>
+      </div>
+    </details>
+  </section>
+</main>
+<nav id="pager"></nav>
+<footer id="site-footer"></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="assets/js/core.js"></script>
+<script src="assets/js/ml.js"></script>
+<script src="assets/js/scene.js"></script>
+<script src="assets/js/inputs.js"></script>
+<script src="assets/js/stage1.js"></script>
+</body>
+</html>

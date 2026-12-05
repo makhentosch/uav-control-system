@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Этап 4 · Обнаружение объектов</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Unbounded:wght@500;600&display=swap">
+<link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+<script>window.PAGE_ID = 'stage4';</script>
+<header id="site-header"></header>
+<div class="wrap page-hero">
+  <div class="eyebrow">Этап 4 из 7</div>
+  <h1>Обнаружение объектов на основе БПЛА и ГИС</h1>
+  <p class="lead">Кадр с камеры проходит через детектор, который выдаёт рамки, классы и уверенность в формате YOLOv8. Затем дублирующиеся рамки удаляются (NMS), и каждый объект получает географические координаты по высоте полёта, полю зрения камеры и курсу. Высокие объекты (деревья, опоры ЛЭП) помечаются как препятствия для этапов 2 и 7.</p>
+  <ul class="task-list"><li>Распознавание объектов с помощью камеры</li><li>Применение нейронной сети YOLOv8</li><li>Определение координат объекта</li><li>Препятствия и их обнаружение</li></ul>
+</div>
+
+<main class="wrap">
+  <section class="block">
+    <div class="panel">
+      <div class="controls">
+        <button class="btn" id="next" type="button">Новый кадр</button>
+        <div class="field"><div class="field-row"><span>Порог уверенности</span><output id="conf-out"></output></div><input type="range" id="conf" min="0.1" max="0.95" step="0.05" value="0.45"></div>
+        <div class="field"><div class="field-row"><span>Порог NMS (IoU)</span><output id="nms-out"></output></div><input type="range" id="nms" min="0.1" max="0.9" step="0.05" value="0.5"></div>
+        <div class="field"><div class="field-row"><span>Высота полёта</span><output id="alt-out"></output></div><input type="range" id="alt" min="20" max="80" step="5" value="40"></div>
+        <label class="field" style="display:flex;flex-direction:row;gap:6px;align-items:center"><input type="checkbox" id="gt"> Эталонная разметка</label>
+        <label class="field" style="display:flex;flex-direction:row;gap:6px;align-items:center"><input type="checkbox" id="mask"> Маска регионов</label>
+      </div>
+      <div class="split">
+        <div class="canvas-box"><canvas id="frame"></canvas><div class="canvas-cap" id="frame-cap"></div></div>
+        <div style="display:grid;gap:12px;min-width:0">
+          <div class="metrics" id="metrics"></div>
+          <div class="note small" id="status">Обучение классификатора регионов на синтетических кадрах…</div>
+        </div>
+      </div>
+      <div class="table-wrap"><table id="dets"></table></div>
+    </div>
+  </section>
+
+  <section class="block">
+    <div class="block-head"><h2>Качество детектора на тестовой выборке</h2><p>20 новых кадров, которые не использовались при обучении. Кривая точность–полнота строится перебором порога уверенности; площадь под ней — AP@0,5.</p></div>
+    <div class="grid-2">
+      <div class="panel flat"><h3>Кривая Precision–Recall</h3><div class="chart-box"><canvas id="pr"></canvas></div></div>
+      <div class="panel flat"><h3>Важность признаков регионов</h3><div class="chart-box"><canvas id="imp"></canvas></div></div>
+    </div>
+    <div class="table-wrap"><table id="per-class"></table></div>
+    <div class="analysis" id="analysis"></div>
+  </section>
+
+  <section class="block">
+    <div class="block-head"><h2>YOLOv8 в системе</h2></div>
+    <div class="grid-2">
+      <div class="panel flat prose">
+        <h3>Архитектура</h3>
+        <ul>
+          <li><b>Backbone</b> CSPDarknet с блоками C2f извлекает признаки на трёх масштабах (страйд 8, 16, 32).</li>
+          <li><b>Neck</b> PAN-FPN объединяет признаки, что важно для мелких объектов на аэроснимках.</li>
+          <li><b>Head</b> без якорей (anchor-free) с раздельными ветвями классификации и регрессии рамки; функции потерь — BCE, CIoU и DFL.</li>
+          <li>Выход: для каждого объекта (x, y, w, h, класс, уверенность), затем NMS.</li>
+        </ul>
+        <h3>Определение координат объекта</h3>
+        <p>GSD = 2H·tg(FOV/2) / W<sub>px</sub>. Смещение центра рамки от центра кадра: Δx = (u − W/2)·GSD, Δy = (H/2 − v)·GSD. Поворот на курс ψ даёт смещение на восток и север, а широту и долготу находим через радиусы кривизны эллипсоида WGS-84 (этап 6).</p>
+      </div>
+      <div class="panel flat prose">
+        <h3>Модели YOLOv8 (официальные данные Ultralytics, COCO)</h3>
+        <div class="table-wrap"><table>
+          <tr><th>Модель</th><th class="num">Параметры</th><th class="num">mAP50-95</th><th class="num">CPU ONNX, мс</th></tr>
+          <tr><td>YOLOv8n</td><td class="num">3,2 M</td><td class="num">37,3</td><td class="num">80,4</td></tr>
+          <tr><td>YOLOv8s</td><td class="num">11,2 M</td><td class="num">44,9</td><td class="num">128,4</td></tr>
+          <tr><td>YOLOv8m</td><td class="num">25,9 M</td><td class="num">50,2</td><td class="num">234,7</td></tr>
+        </table></div>
+        <p>Для бортового вычислителя выбрана YOLOv8n: она дообучается на VisDrone и снимках поля командой <code>yolo detect train model=yolov8n.pt data=field.yaml imgsz=960 epochs=100</code>.</p>
+        <p class="note">Веса YOLOv8 (~6 МБ) и PyTorch нельзя запустить на статической веб-странице без сервера. Поэтому в браузере работает облегчённый двухстадийный детектор: предложения регионов (вычитание фона, связные компоненты) и классификатор Random Forest. Формат вывода тот же, что у YOLOv8. Полный код с ultralytics: <code>python/stage4_yolov8.py</code>.</p>
+      </div>
+    </div>
+  </section>
+</main>
+<nav id="pager"></nav>
+<footer id="site-footer"></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="assets/js/core.js"></script>
+<script src="assets/js/ml.js"></script>
+<script src="assets/js/scene.js"></script>
+<script src="assets/js/stage4.js"></script>
+</body>
+</html>

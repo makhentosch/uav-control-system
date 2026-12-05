@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Этап 5 · Создание карты (SLAM)</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Unbounded:wght@500;600&display=swap">
+<link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+<script>window.PAGE_ID = 'stage5';</script>
+<header id="site-header"></header>
+<div class="wrap page-hero">
+  <div class="eyebrow">Этап 5 из 7</div>
+  <h1>Создание карты окружающей среды (SLAM)</h1>
+  <p class="lead">Дрон облетает хозяйственный участок 120 × 90 м у края поля (ангар, склад, комбайн, деревья, опоры ЛЭП). Он одновременно строит карту и уточняет своё положение. Алгоритм EKF-SLAM оценивает позу и координаты ориентиров (деревьев и опор) по измерениям «дальность–пеленг», а карта занятости строится по сканам 2D-лидара. Для сравнения рядом строится карта только по одометрии, которая накапливает дрейф.</p>
+  <ul class="task-list"><li>Применение алгоритма SLAM</li><li>Создание 2D / 3D карты</li><li>Вставка объектов на карту (дрон с траекторией)</li></ul>
+</div>
+
+<main class="wrap">
+  <section class="block">
+    <div class="panel">
+      <div class="controls">
+        <button class="btn" id="run" type="button">Пуск</button>
+        <button class="btn ghost" id="reset" type="button">Сброс</button>
+        <button class="btn ghost" id="fast" type="button">Досчитать до конца</button>
+        <div class="field"><div class="field-row"><span>Шум одометрии</span><output id="noise-out"></output></div><input type="range" id="noise" min="0.5" max="3" step="0.5" value="1.5"></div>
+        <div class="field"><div class="field-row"><span>Кругов облёта</span><output id="laps-out"></output></div><input type="range" id="laps" min="1" max="3" value="2"></div>
+        <div class="field"><span>Скорость показа</span><select id="spf"><option value="2">медленно</option><option value="6" selected>нормально</option><option value="20">быстро</option></select></div>
+      </div>
+      <div class="grid-2">
+        <div class="canvas-box"><canvas id="map-slam"></canvas><div class="canvas-cap">Карта занятости по оценке EKF-SLAM. Синий — оценка траектории, чёрный пунктир — истинная, эллипсы — неопределённость ориентиров (2σ).</div></div>
+        <div class="canvas-box"><canvas id="map-odo"></canvas><div class="canvas-cap">Та же карта по одной одометрии. Красный — траектория с дрейфом: стены «двоятся».</div></div>
+      </div>
+      <div class="metrics" id="metrics"></div>
+      <div class="legend"><span><i style="background:#0e6a86"></i>Оценка SLAM</span><span><i style="background:#d62828"></i>Одометрия</span><span><i style="background:#111"></i>Истина</span><span><i style="background:#f9c80e"></i>Лучи лидара</span><span><i style="background:#e4572e"></i>Объекты этапа 4</span></div>
+    </div>
+  </section>
+
+  <section class="block">
+    <div class="grid-2">
+      <div class="panel flat"><h3>Ошибка положения во времени</h3><div class="chart-box"><canvas id="err"></canvas></div></div>
+      <div class="panel flat"><h3>3D-вид карты (высоты препятствий)</h3><div class="canvas-box"><canvas id="map3d"></canvas></div></div>
+    </div>
+    <div class="analysis" id="analysis"><h3>Анализ</h3><p>Запустите построение карты.</p></div>
+  </section>
+
+  <section class="block">
+    <div class="block-head"><h2>Как работает EKF-SLAM</h2></div>
+    <div class="grid-3">
+      <div class="panel flat prose"><h3>Прогноз</h3><p>По одометрии (скорость v, угловая скорость ω) поза сдвигается: x += v·Δt·cos θ, y += v·Δt·sin θ, θ += ω·Δt. Ковариация растёт: P = G·P·Gᵀ + Q.</p></div>
+      <div class="panel flat prose"><h3>Коррекция</h3><p>Для каждого видимого ориентира сравнивается измеренная пара (r, φ) с ожидаемой. Коэффициент Калмана K = P·Hᵀ·(H·P·Hᵀ + R)⁻¹ одновременно поправляет позу и координаты всех коррелированных ориентиров.</p></div>
+      <div class="panel flat prose"><h3>Карта занятости</h3><p>Каждый луч лидара уменьшает log-odds свободных клеток на 0,4 и увеличивает log-odds клетки попадания на 0,85. Вероятность занятости p = 1 − 1/(1 + eˡ).</p></div>
+    </div>
+  </section>
+</main>
+<nav id="pager"></nav>
+<footer id="site-footer"></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="assets/js/core.js"></script>
+<script src="assets/js/ml.js"></script>
+<script src="assets/js/scene.js"></script>
+<script src="assets/js/slam.js"></script>
+<script src="assets/js/stage5.js"></script>
+</body>
+</html>

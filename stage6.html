@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Этап 6 · Изменение координат</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Unbounded:wght@500;600&display=swap">
+<link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+<script>window.PAGE_ID = 'stage6';</script>
+<header id="site-header"></header>
+<div class="wrap page-hero">
+  <div class="eyebrow">Этап 6 из 7</div>
+  <h1>Изменение координат: GPS → локальная система</h1>
+  <p class="lead">GPS выдаёт широту, долготу и высоту на эллипсоиде WGS-84, а регулятор, планировщик и карта работают в метрах. На этом этапе геодезические координаты переводятся в геоцентрическую систему ECEF, затем в локальную топоцентрическую ENU (восток–север–верх) с началом в центре поля, а также в проекцию UTM (зона 42N). Точность повышается дифференциальной поправкой и фильтрацией.</p>
+  <ul class="task-list"><li>Геодезические расчёты</li><li>Преобразование координат</li><li>Повышение точности</li></ul>
+</div>
+
+<main class="wrap">
+  <section class="block">
+    <div class="block-head"><h2>Калькулятор преобразований</h2><p>Введите координаты точки и опорной точки (начало локальной системы). Все формулы реализованы без сторонних библиотек.</p></div>
+    <div class="panel">
+      <div class="grid-2">
+        <div style="display:grid;gap:10px">
+          <h3>Точка (БПЛА)</h3>
+          <div class="controls">
+            <label class="field">Широта, °<input type="number" id="lat" step="0.000001" value="51.668200"></label>
+            <label class="field">Долгота, °<input type="number" id="lon" step="0.000001" value="71.011300"></label>
+            <label class="field">Высота h, м<input type="number" id="h" step="0.1" value="438.0"></label>
+          </div>
+        </div>
+        <div style="display:grid;gap:10px">
+          <h3>Опорная точка (центр поля)</h3>
+          <div class="controls">
+            <label class="field">Широта, °<input type="number" id="lat0" step="0.000001" value="51.665000"></label>
+            <label class="field">Долгота, °<input type="number" id="lon0" step="0.000001" value="71.005000"></label>
+            <label class="field">Высота h, м<input type="number" id="h0" step="0.1" value="398.0"></label>
+          </div>
+        </div>
+      </div>
+      <div class="grid-2">
+        <div class="table-wrap"><table id="conv"></table></div>
+        <div class="table-wrap"><table id="dist"></table></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="block">
+    <div class="block-head"><h2>Формулы</h2></div>
+    <div class="grid-3">
+      <div class="panel flat prose"><h3>WGS-84 → ECEF</h3><p>N = a / √(1 − e²·sin²φ)<br>X = (N + h)·cos φ·cos λ<br>Y = (N + h)·cos φ·sin λ<br>Z = (N·(1 − e²) + h)·sin φ</p><p class="small muted">a = 6 378 137 м, f = 1/298,257223563, e² = f(2 − f)</p></div>
+      <div class="panel flat prose"><h3>ECEF → ENU</h3><p>[e, n, u]ᵀ = R·[X − X₀, Y − Y₀, Z − Z₀]ᵀ, где<br>R = [−sin λ₀, cos λ₀, 0;<br>−sin φ₀ cos λ₀, −sin φ₀ sin λ₀, cos φ₀;<br>cos φ₀ cos λ₀, cos φ₀ sin λ₀, sin φ₀]</p></div>
+      <div class="panel flat prose"><h3>UTM (поперечный Меркатор)</h3><p>Зона = ⌊(λ + 180)/6⌋ + 1 = 42, осевой меридиан 69° в.д., масштаб k₀ = 0,9996, ложный восток 500 000 м. Используются ряды Крюгера по степеням A = (λ − λ₀)·cos φ.</p></div>
+    </div>
+  </section>
+
+  <section class="block">
+    <div class="block-head"><h2>Пересчёт траектории полёта</h2><p>Точки маршрута этапа 2 (локальные метры) переводятся в WGS-84 и UTM. Это команды для автопилота PX4 (MAVLink MISSION_ITEM_INT принимает широту и долготу ×10⁷).</p></div>
+    <div class="table-wrap"><table id="track"></table></div>
+  </section>
+
+  <section class="block">
+    <div class="block-head"><h2>Повышение точности координат</h2><p>Неподвижный приёмник записывает координаты 10 минут с частотой 1 Гц. Ошибка GPS состоит из медленной составляющей (атмосфера, эфемериды, общая для приёмников в радиусе десятков км) и быстрого шума. Базовая станция в известной точке в 2 км измеряет общую ошибку и передаёт поправку (DGPS).</p></div>
+    <div class="panel">
+      <div class="controls"><button class="btn ghost" id="regen" type="button">Новая запись</button></div>
+      <div class="grid-2">
+        <div class="chart-box tall"><canvas id="scatter"></canvas></div>
+        <div style="display:grid;gap:12px;min-width:0"><div class="table-wrap"><table id="acc"></table></div><div class="chart-box short"><canvas id="r95"></canvas></div></div>
+      </div>
+      <div class="analysis" id="analysis"></div>
+    </div>
+  </section>
+</main>
+<nav id="pager"></nav>
+<footer id="site-footer"></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="assets/js/core.js"></script>
+<script src="assets/js/planner.js"></script>
+<script src="assets/js/stage6.js"></script>
+</body>
+</html>

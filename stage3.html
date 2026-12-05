@@ -1,0 +1,98 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Этап 3 · Управление полётом</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Unbounded:wght@500;600&display=swap">
+<link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+<script>window.PAGE_ID = 'stage3';</script>
+<header id="site-header"></header>
+<div class="wrap page-hero">
+  <div class="eyebrow">Этап 3 из 7</div>
+  <h1>Управление полётом в реальном времени</h1>
+  <p class="lead">Дрон ведётся по траектории этапа 2 каскадом PID-регуляторов: по горизонтали (восток, север) и по высоте. Модель учитывает инерцию, ограничение ускорения, ветер с порывами и задержку управления. Регулятор корректирует скорость на поворотах и выполняет манёвр уклонения от внезапного препятствия.</p>
+  <ul class="task-list"><li>Применение алгоритмов PID или PPO</li><li>Коррекция скорости и направления</li><li>Маневрирование</li></ul>
+</div>
+
+<main class="wrap">
+  <section class="block">
+    <div class="panel">
+      <div class="controls">
+        <div class="seg" id="route">
+          <button type="button" data-value="stage2" aria-pressed="true">Маршрут из этапа 2</button>
+          <button type="button" data-value="circle" aria-pressed="false">Круговая</button>
+          <button type="button" data-value="eight" aria-pressed="false">Восьмёрка</button>
+        </div>
+        <button class="btn" id="run" type="button">Пуск</button>
+        <button class="btn ghost" id="reset" type="button">Сброс</button>
+        <button class="btn ghost" id="obstacle" type="button">Внезапное препятствие</button>
+        <div class="field"><span>Ускорение времени</span><select id="speedup"><option value="1">×1</option><option value="3">×3</option><option value="6" selected>×6</option><option value="12">×12</option></select></div>
+      </div>
+      <div class="controls">
+        <div class="field"><div class="field-row"><span>K<sub>p</sub></span><output id="kp-out"></output></div><input type="range" id="kp" min="0" max="4" step="0.1" value="1.2"></div>
+        <div class="field"><div class="field-row"><span>K<sub>i</sub></span><output id="ki-out"></output></div><input type="range" id="ki" min="0" max="0.6" step="0.02" value="0.12"></div>
+        <div class="field"><div class="field-row"><span>K<sub>d</sub></span><output id="kd-out"></output></div><input type="range" id="kd" min="0" max="5" step="0.1" value="2.2"></div>
+        <div class="field"><div class="field-row"><span>Ветер</span><output id="wind-out"></output></div><input type="range" id="wind" min="0" max="14" step="1" value="6"></div>
+        <div class="field"><div class="field-row"><span>Макс. скорость</span><output id="vmax-out"></output></div><input type="range" id="vmax" min="4" max="18" step="1" value="12"></div>
+        <label class="field" style="flex-direction:row;display:flex;align-items:center;gap:6px"><input type="checkbox" id="adaptive" checked> Коррекция скорости по кривизне</label>
+      </div>
+      <div class="split">
+        <div class="canvas-box"><canvas id="sim"></canvas></div>
+        <div style="display:grid;gap:12px;min-width:0">
+          <div class="metrics" id="metrics"></div>
+          <div class="log" id="log" style="height:200px"></div>
+        </div>
+      </div>
+      <div class="grid-3">
+        <div><h3>Ошибка слежения, м</h3><div class="chart-box short"><canvas id="ch-err"></canvas></div></div>
+        <div><h3>Скорость: задание и факт, м/с</h3><div class="chart-box short"><canvas id="ch-vel"></canvas></div></div>
+        <div><h3>Высота, м</h3><div class="chart-box short"><canvas id="ch-alt"></canvas></div></div>
+      </div>
+      <div class="analysis" id="analysis"><h3>Анализ</h3><p>Запустите моделирование, чтобы получить оценку качества регулирования.</p></div>
+    </div>
+  </section>
+
+  <section class="block">
+    <div class="block-head"><h2>Сравнение настроек регулятора</h2><p>Автоматический прогон всего маршрута с разными коэффициентами при текущем ветре.</p></div>
+    <div class="panel">
+      <div class="controls"><button class="btn" id="bench" type="button">Сравнить настройки</button></div>
+      <div class="table-wrap"><table id="bench-table"><tr><td class="muted">Нажмите «Сравнить настройки».</td></tr></table></div>
+    </div>
+  </section>
+
+  <section class="block">
+    <div class="block-head"><h2>PID и PPO</h2></div>
+    <div class="grid-2">
+      <div class="panel flat prose">
+        <h3>PID-регулятор (используется на борту)</h3>
+        <p>u(t) = K<sub>p</sub>·e(t) + K<sub>i</sub>·∫e dt + K<sub>d</sub>·de/dt, где e — отклонение от опорной точки траектории.</p>
+        <ul>
+          <li>K<sub>p</sub> отвечает за быстроту реакции, K<sub>d</sub> гасит колебания, K<sub>i</sub> компенсирует постоянный снос ветром.</li>
+          <li>Интегратор ограничен (anti-windup), чтобы не было перерегулирования после поворотов.</li>
+          <li>Опорная скорость снижается на виражах: v ≤ √(a<sub>max</sub>/κ), где κ — кривизна траектории.</li>
+        </ul>
+      </div>
+      <div class="panel flat prose">
+        <h3>PPO (обучение с подкреплением)</h3>
+        <p>Proximal Policy Optimization обучает нейросетевую политику π(a|s) в симуляторе. Состояние: ошибка положения, скорость, ветер. Действие: ускорение. Награда: r = −|e| − 0,01·|a|².</p>
+        <ul>
+          <li>Ограничение шага обновления (clip ε = 0,2) делает обучение устойчивым.</li>
+          <li>PPO лучше адаптируется к нелинейностям и порывам, но требует миллионов шагов симуляции и проверки безопасности.</li>
+          <li>Обучение выполняется офлайн (<code>python/stage3_control.py</code>, stable-baselines3). На борту оставлен PID как надёжный базовый контур.</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+</main>
+<nav id="pager"></nav>
+<footer id="site-footer"></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="assets/js/core.js"></script>
+<script src="assets/js/planner.js"></script>
+<script src="assets/js/flight.js"></script>
+<script src="assets/js/stage3.js"></script>
+</body>
+</html>

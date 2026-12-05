@@ -1,0 +1,14 @@
+numpy>=1.26
+opencv-python>=4.9
+ultralytics>=8.1          # YOLOv8
+torch>=2.1
+tensorflow>=2.15          # CNN–LSTM (Keras)
+scikit-learn>=1.4
+xgboost>=2.0
+scikit-fuzzy>=0.4.2
+filterpy>=1.4.5           # фильтр Калмана / EKF
+pyproj>=3.6
+gymnasium>=0.29           # среда для PPO
+stable-baselines3>=2.2    # PPO
+matplotlib>=3.8
+pymavlink>=2.4            # отправка команд автопилоту

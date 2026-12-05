@@ -1,0 +1,302 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Программа по блок-схеме</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Unbounded:wght@500;600&display=swap">
+<link rel="stylesheet" href="assets/css/style.css">
+<style>
+  .flow { width: 100%; height: auto; display: block; }
+  .flow text { font-family: var(--font-body); font-size: 11.5px; fill: var(--fg); }
+  .flow .nd rect, .flow .nd polygon { fill: var(--surface-2); stroke: var(--line); stroke-width: 1.4; transition: fill .15s; }
+  .flow .nd.on rect, .flow .nd.on polygon { fill: var(--accent); stroke: var(--accent); }
+  .flow .nd.on text { fill: var(--accent-ink); font-weight: 600; }
+  .flow .nd.seen rect, .flow .nd.seen polygon { stroke: var(--accent); }
+  .flow .ed { stroke: var(--muted); stroke-width: 1.3; fill: none; marker-end: url(#fa); }
+  .flow .lb { font-size: 10.5px; fill: var(--muted); }
+  .flow-box { overflow-x: auto; }
+  .flow-box svg { min-width: 380px; }
+</style>
+</head>
+<body>
+<script>window.PAGE_ID = 'program';</script>
+<header id="site-header"></header>
+<div class="wrap page-hero">
+  <div class="eyebrow">Программа по блок-схеме (рисунок 2)</div>
+  <h1>Программа принятия решений: код, результат, тест</h1>
+  <p class="lead">Программа выполняет алгоритм рисунка 2. Получает кадр с камеры, пропускает потерянные кадры, обнаруживает объекты, проверяет текстуру на аномалии, получает координаты GPS. При находке формирует сообщение: без объекта отправляет его оператору, с объектом прогнозирует движение объекта гибридом CNN–LSTM + EKF. Затем принимает решение нечётким выводом Мамдани и адаптивно управляет БПЛА с обратной связью.</p>
+  <ul class="task-list"><li><a href="#exec">Результат выполнения</a></li><li><a href="#code">Код</a></li><li><a href="#test">Тест</a></li><li><a href="#result">Итоговые результаты</a></li></ul>
+</div>
+
+<main class="wrap">
+  <section class="block" id="exec">
+    <div class="block-head"><h2>1. Выполнение программы и результат</h2><p>Нажмите «Пуск»: дрон летит над полосой поля, каждый кадр проходит блоки схемы. Активный блок подсвечивается, журнал и графики показывают результат работы программы.</p></div>
+    <div class="panel">
+      <div class="controls">
+        <button class="btn" id="run" type="button" disabled>Пуск</button>
+        <button class="btn ghost" id="step" type="button" disabled>Один кадр</button>
+        <button class="btn ghost" id="reset" type="button">Сброс</button>
+        <div class="field"><span>Темп</span><select id="tempo"><option value="900">медленно</option><option value="420" selected>нормально</option><option value="120">быстро</option></select></div>
+        <div class="field"><div class="field-row"><span>Порог аномалии ExG</span><output id="exg-out"></output></div><input type="range" id="exg" min="0.1" max="0.35" step="0.01" value="0.19"></div>
+        <span class="note small" id="nn-status" style="flex:1;min-width:240px">Подготовка: обучение детектора и CNN–LSTM…</span>
+      </div>
+      <div class="split">
+        <div style="display:grid;gap:10px;min-width:0">
+          <div class="canvas-box"><canvas id="frame"></canvas></div>
+          <div class="metrics" id="metrics"></div>
+        </div>
+        <div class="flow-box">
+          <svg class="flow" id="flow" viewBox="0 0 560 700" role="img" aria-label="Блок-схема алгоритма принятия решений">
+            <defs><marker id="fa" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" style="fill: var(--muted)"></path></marker></defs>
+            <path class="ed" d="M150 44 V62"></path>
+            <path class="ed" d="M150 96 V112"></path>
+            <path class="ed" d="M95 140 H60 V176"></path><text class="lb" x="66" y="134">Да</text>
+            <path class="ed" d="M205 140 H240 V176"></path><text class="lb" x="212" y="134">Нет</text>
+            <path class="ed" d="M20 194 H8 V79 H44"></path>
+            <path class="ed" d="M240 210 V228"></path>
+            <path class="ed" d="M240 262 V280"></path>
+            <path class="ed" d="M240 314 V332"></path>
+            <path class="ed" d="M240 366 V382"></path>
+            <path class="ed" d="M340 410 H362 V79 H262"></path><text class="lb" x="346" y="402">Нет</text>
+            <path class="ed" d="M240 438 V458"></path><text class="lb" x="246" y="452">Да</text>
+            <path class="ed" d="M200 492 H110 V526"></path><text class="lb" x="116" y="514">если нет объекта</text>
+            <path class="ed" d="M280 492 H330 V526"></path><text class="lb" x="292" y="514">если есть объект</text>
+            <path class="ed" d="M410 543 H452 V110"></path>
+            <path class="ed" d="M480 152 V172"></path><text class="lb" x="486" y="166">Да</text>
+            <path class="ed" d="M480 206 V226"></path>
+            <path class="ed" d="M480 260 V280"></path>
+            <path class="ed" d="M480 314 V334"></path>
+            <path class="ed" d="M535 297 H550 V351 H538"></path>
+
+            <g class="nd" id="n-start"><rect x="50" y="12" width="200" height="32" rx="4"></rect><text x="150" y="32" text-anchor="middle">Запуск потока с камеры</text></g>
+            <g class="nd" id="n-get"><rect x="44" y="64" width="212" height="32" rx="4"></rect><text x="150" y="84" text-anchor="middle">Получение кадра с камеры</text></g>
+            <g class="nd" id="n-q1"><polygon points="150,112 205,140 150,168 95,140"></polygon><text x="150" y="137" text-anchor="middle" font-size="10">Кадр не</text><text x="150" y="150" text-anchor="middle" font-size="10">получен?</text></g>
+            <g class="nd" id="n-cont"><rect x="20" y="178" width="80" height="30" rx="4"></rect><text x="60" y="197" text-anchor="middle">continue</text></g>
+            <g class="nd" id="n-detect"><rect x="140" y="178" width="200" height="32" rx="4"></rect><text x="240" y="198" text-anchor="middle">Обнаружение объектов (detect)</text></g>
+            <g class="nd" id="n-anom"><rect x="140" y="230" width="200" height="32" rx="4"></rect><text x="240" y="250" text-anchor="middle">Проверка аномалий текстуры</text></g>
+            <g class="nd" id="n-gps"><rect x="140" y="282" width="200" height="32" rx="4"></rect><text x="240" y="302" text-anchor="middle">get_gps_coords()</text></g>
+            <g class="nd" id="n-q2"><polygon points="240,384 340,410 240,436 140,410"></polygon><text x="240" y="407" text-anchor="middle" font-size="10">Обнаружены объекты</text><text x="240" y="420" text-anchor="middle" font-size="10">или аномалии?</text></g>
+            <g class="nd" id="n-msg"><rect x="170" y="460" width="140" height="32" rx="4"></rect><text x="240" y="480" text-anchor="middle">Формирование сообщения</text></g>
+            <g class="nd" id="n-send"><rect x="40" y="528" width="140" height="32" rx="4"></rect><text x="110" y="548" text-anchor="middle">Отправка сообщения</text></g>
+            <g class="nd" id="n-ctrl"><rect x="250" y="528" width="160" height="32" rx="4"></rect><text x="330" y="548" text-anchor="middle">Управление объектом</text></g>
+            <g class="nd" id="n-ai"><polygon points="480,70 545,110 480,150 415,110"></polygon><text x="480" y="104" text-anchor="middle" font-size="10">Анализ</text><text x="480" y="117" text-anchor="middle" font-size="10">CNN–LSTM–EKF</text></g>
+            <g class="nd" id="n-dec"><rect x="410" y="174" width="140" height="32" rx="4"></rect><text x="480" y="194" text-anchor="middle">Решение на основе ИИ</text></g>
+            <g class="nd" id="n-adapt"><rect x="410" y="228" width="140" height="32" rx="4"></rect><text x="480" y="248" text-anchor="middle">Адаптивное упр. БПЛА</text></g>
+            <g class="nd" id="n-fb"><rect x="425" y="282" width="110" height="32" rx="4"></rect><text x="480" y="302" text-anchor="middle">Обратная связь</text></g>
+            <g class="nd" id="n-adapt2"><rect x="410" y="336" width="128" height="32" rx="4"></rect><text x="474" y="356" text-anchor="middle">Адаптивное упр.</text></g>
+            <text class="lb" x="372" y="602">Цикл повторяется для каждого кадра.</text>
+            <text class="lb" x="372" y="618">Синий блок — выполняется сейчас.</text>
+          </svg>
+        </div>
+      </div>
+      <div class="grid-2">
+        <div class="log" id="log"></div>
+        <div style="display:grid;gap:10px;min-width:0">
+          <h3>Решения и управление по кадрам</h3>
+          <div class="chart-box short"><canvas id="ch"></canvas></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+
+  <section class="block">
+    <div class="block-head"><h2>2. Компоненты программы: CNN–LSTM–EKF и нечёткий вывод</h2></div>
+    <div class="grid-2">
+      <div class="panel flat">
+        <h3>CNN–LSTM + EKF: прогноз движения объекта</h3>
+        <p class="small muted">Сеть получает 8 последних смещений объекта (Conv1D → Conv1D → LSTM → Dense) и предсказывает следующее смещение. EKF использует этот прогноз как модель движения и сглаживает зашумлённые детекции.</p>
+        <div class="chart-box short"><canvas id="ch-loss"></canvas></div>
+        <div class="table-wrap"><table id="nn-table"></table></div>
+      </div>
+      <div class="panel flat">
+        <h3>Нечёткий вывод Мамдани</h3>
+        <p class="small muted">Входы: расстояние до прогнозируемой позиции объекта, опасность класса, доля аномальной текстуры. Выход: интенсивность вмешательства 0–100.</p>
+        <div class="table-wrap"><table>
+          <tr><th>Если</th><th>То вмешательство</th></tr>
+          <tr><td>расстояние БЛИЗКО и опасность ВЫСОКАЯ</td><td>остановка / облёт</td></tr>
+          <tr><td>расстояние БЛИЗКО и опасность СРЕДНЯЯ</td><td>манёвр</td></tr>
+          <tr><td>расстояние СРЕДНЕ и опасность ВЫСОКАЯ</td><td>манёвр</td></tr>
+          <tr><td>расстояние СРЕДНЕ и опасность НИЗКАЯ/СРЕДНЯЯ</td><td>коррекция</td></tr>
+          <tr><td>аномалия СИЛЬНАЯ</td><td>манёвр (зависание и съёмка)</td></tr>
+          <tr><td>аномалия УМЕРЕННАЯ</td><td>коррекция</td></tr>
+          <tr><td>расстояние ДАЛЕКО и аномалия НЕТ</td><td>нет</td></tr>
+        </table></div>
+        <div class="analysis" id="analysis"><h3>Анализ решения</h3><p>Появится после завершения полёта.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="block" id="code">
+    <div class="block-head"><h2>3. Код программы</h2><p>Программа реализует блок-схему рисунка 2. Бортовая версия написана на Python (OpenCV, YOLOv8, scikit-fuzzy). Версия, которая выполняется на этой странице, написана на JavaScript. Комментарии в коде совпадают с названиями блоков схемы.</p></div>
+    <details open>
+      <summary>Python: python/stage7_decision.py</summary>
+      <div class="inner"><pre class="code" style="max-height:620px">"""Этап 7. Принятие решений по блок-схеме (рисунок 2).
+Запуск потока -&gt; кадр -&gt; detect -&gt; аномалии текстуры -&gt; GPS -&gt; сообщение / управление объектом -&gt;
+CNN–LSTM–EKF -&gt; решение ИИ (Мамдани) -&gt; адаптивное управление БПЛА -&gt; обратная связь."""
+import json
+import time
+import cv2
+import numpy as np
+import skfuzzy as fuzz
+from skfuzzy import control as ctrl
+
+STREAM_URL = "rtsp://192.168.144.25:8554/main"
+DANGER = {"person": 0.9, "cow": 0.75, "tractor": 0.55, "car": 0.6, "tree": 0.3, "power_pole": 0.3}
+
+
+def check_texture_anomalies(frame, block=40, exg_thr=0.19):
+    """Индекс избыточной зелени ExG = (2G − R − B)/(R + G + B); низкий ExG — стресс или голая почва."""
+    f = frame.astype(np.float32)
+    b, g, r = f[..., 0], f[..., 1], f[..., 2]
+    exg = (2 * g - r - b) / (r + g + b + 1)
+    h, w = exg.shape
+    blocks = [(x, y) for y in range(0, h - block + 1, block) for x in range(0, w - block + 1, block)
+              if exg[y:y + block, x:x + block].mean() &lt; exg_thr]
+    return blocks, len(blocks) / ((h // block) * (w // block))
+
+
+def get_gps_coords(vehicle=None):
+    """В реальной системе — MAVLink GLOBAL_POSITION_INT; здесь — заглушка."""
+    if vehicle is not None:
+        msg = vehicle.recv_match(type="GLOBAL_POSITION_INT", blocking=True)
+        return msg.lat / 1e7, msg.lon / 1e7, msg.relative_alt / 1000
+    return 51.6650, 71.0050, 40.0
+
+
+def build_fuzzy():
+    dist = ctrl.Antecedent(np.arange(0, 60.1, 0.5), "dist")
+    danger = ctrl.Antecedent(np.arange(0, 1.01, 0.01), "danger")
+    anom = ctrl.Antecedent(np.arange(0, 100.1, 1), "anom")
+    out = ctrl.Consequent(np.arange(0, 100.1, 1), "intervention")    # дефаззификация — центроид
+    dist["near"], dist["mid"], dist["far"] = fuzz.trapmf(dist.universe, [0, 0, 5, 10]), fuzz.trimf(dist.universe, [6, 14, 24]), fuzz.trapmf(dist.universe, [18, 28, 60, 60])
+    danger["low"], danger["mid"], danger["high"] = fuzz.trapmf(danger.universe, [0, 0, .25, .45]), fuzz.trimf(danger.universe, [.3, .55, .8]), fuzz.trapmf(danger.universe, [.65, .85, 1, 1])
+    anom["none"], anom["mod"], anom["strong"] = fuzz.trapmf(anom.universe, [0, 0, 5, 12]), fuzz.trimf(anom.universe, [6, 18, 32]), fuzz.trapmf(anom.universe, [24, 40, 100, 100])
+    out["none"], out["corr"] = fuzz.trapmf(out.universe, [0, 0, 8, 22]), fuzz.trimf(out.universe, [12, 35, 55])
+    out["man"], out["stop"] = fuzz.trimf(out.universe, [45, 65, 85]), fuzz.trapmf(out.universe, [75, 90, 100, 100])
+    rules = [ctrl.Rule(dist["near"] &amp; danger["high"], out["stop"]), ctrl.Rule(dist["near"] &amp; danger["mid"], out["man"]),
+             ctrl.Rule(dist["near"] &amp; danger["low"], out["corr"]), ctrl.Rule(dist["mid"] &amp; danger["high"], out["man"]),
+             ctrl.Rule(dist["mid"] &amp; (danger["mid"] | danger["low"]), out["corr"]), ctrl.Rule(anom["strong"], out["man"]),
+             ctrl.Rule(anom["mod"], out["corr"]), ctrl.Rule(dist["far"] &amp; anom["none"], out["none"])]
+    return ctrl.ControlSystemSimulation(ctrl.ControlSystem(rules))
+
+
+def main(detect, tracker, cnn_lstm_ekf, uav, send_message):
+    fuzzy = build_fuzzy()
+    cap = cv2.VideoCapture(STREAM_URL)                       # Запуск потока с камеры
+    adapt_k, last = 1.0, None
+    while True:
+        ok, frame = cap.read()                               # Получение кадра с камеры
+        if not ok:                                           # Если кадр не получен?
+            continue
+        objects = detect(frame)                              # Обнаружение объектов (detect)
+        blocks, anomaly = check_texture_anomalies(frame)     # Проверка аномалий текстуры
+        lat, lon, alt = get_gps_coords()                     # Получение координат GPS
+        if not objects and anomaly &lt; 0.12:                   # Обнаружены объекты или аномалии? — Нет
+            continue
+        msg = {"t": time.time(), "lat": lat, "lon": lon,     # Формирование сообщения
+               "objects": [o["class"] for o in objects], "anomaly_pct": round(anomaly * 100, 1)}
+        if not objects:                                      # если нет объекта
+            send_message(json.dumps(msg))                    # Отправка сообщения
+            continue
+        tracks = tracker.update(objects)                     # Управление объектом
+        worst = None
+        for tr in tracks:                                    # Анализ CNN–LSTM–EKF
+            future = cnn_lstm_ekf.predict(tr, horizon_s=3.0)
+            d_min = min(np.hypot(*(p - uav.predicted_position(k))) for k, p in enumerate(future))
+            fuzzy.input["dist"], fuzzy.input["danger"], fuzzy.input["anom"] = min(d_min, 60), DANGER.get(tr.cls, 0.5), anomaly * 100
+            fuzzy.compute()                                  # Принятие решений на основе ИИ
+            if worst is None or fuzzy.output["intervention"] &gt; worst[0]:
+                worst = (fuzzy.output["intervention"], tr, d_min)
+        level = min(100.0, worst[0] * adapt_k)
+        uav.apply(speed=uav.v_base * (1 - 0.6 * level / 100), avoid=worst[1] if level &gt; 60 else None)  # Адаптивное управление БПЛА
+        if last is not None and last[0] == worst[1].id:      # Обратная связь
+            adapt_k = max(1.0, adapt_k * 0.9) if worst[2] &gt;= last[1] else min(1.6, adapt_k * 1.2)
+        last = (worst[1].id, worst[2])                       # Адаптивное управление (коэффициент на следующий кадр)
+        if anomaly &gt;= 0.12:
+            send_message(json.dumps(msg))
+
+
+if __name__ == "__main__":
+    sim = build_fuzzy()
+    for d, k, a in [(4, 0.9, 0), (15, 0.55, 10), (40, 0.3, 35)]:
+        sim.input["dist"], sim.input["danger"], sim.input["anom"] = d, k, a
+        sim.compute()
+        print(f"dist={d:&gt;3} м, danger={k}, anomaly={a}% -&gt; вмешательство {sim.output['intervention']:.1f}")
+</pre></div>
+    </details>
+    <details>
+      <summary>JavaScript: assets/js/program.js (выполняется на этой странице)</summary>
+      <div class="inner"><pre class="code" id="js-code" style="max-height:620px">Код загружается…</pre></div>
+    </details>
+  </section>
+
+  <section class="block" id="test">
+    <div class="block-head"><h2>4. Тест программы</h2><p>Автоматические тесты проверяют каждый блок схемы и все ветви алгоритма на заданных входных данных: пропуск кадра, кадр без объектов, кадр только с аномалией, кадр с объектом. Тесты запускаются сами после обучения детектора и CNN–LSTM, их можно повторить кнопкой.</p></div>
+    <div class="panel">
+      <div class="controls"><button class="btn" id="run-tests" type="button" disabled>Запустить тесты</button><span class="small muted" id="test-status">Ожидание обучения моделей…</span></div>
+      <div class="metrics" id="test-metrics"></div>
+      <div class="table-wrap"><table id="test-table"><tr><td class="muted">Тесты ещё не запускались.</td></tr></table></div>
+    </div>
+  </section>
+
+  <section class="block" id="result">
+    <div class="block-head"><h2>5. Итоговые результаты системы</h2><p>Результаты всех этапов: движение дрона, завершённая карта, обучение моделей, прогнозирование.</p></div>
+    <div class="block-head"><h2>5.1. Движение дрона</h2><p>Повтор полёта по маршруту этапа 2 под управлением PID-регулятора (этап 3), ветер 6 м/с.</p></div>
+    <div class="panel">
+      <div class="controls"><button class="btn" id="replay" type="button">Повторить полёт</button></div>
+      <div class="split">
+        <div class="canvas-box"><canvas id="fly"></canvas></div>
+        <div style="display:grid;gap:12px;min-width:0"><div class="metrics" id="fly-metrics"></div><div class="chart-box short"><canvas id="fly-chart"></canvas></div></div>
+      </div>
+    </div>
+  </section>
+
+
+  <section class="block">
+    <div class="block-head"><h2>5.2. Завершённая карта</h2><p>Карта занятости участка, построенная EKF-SLAM (этап 5), с траекторией дрона, ориентирами и объектами этапа 4, а также объёмный вид.</p></div>
+    <div class="grid-2">
+      <div class="canvas-box"><canvas id="map2d"></canvas></div>
+      <div class="canvas-box"><canvas id="map3d"></canvas></div>
+    </div>
+    <div class="metrics" id="map-metrics"></div>
+  </section>
+
+
+  <section class="block">
+    <div class="block-head"><h2>5.3. Результаты обучения и прогнозирования</h2></div>
+    <div class="grid-2">
+      <div class="panel flat"><h3>Качество моделей ИИ</h3><div class="chart-box tall"><canvas id="train-chart"></canvas></div></div>
+      <div class="panel flat"><h3>Прогнозирование</h3><div class="table-wrap"><table id="forecast"></table></div></div>
+    </div>
+  </section>
+
+
+  <section class="block">
+    <div class="block-head"><h2>5.4. Сводная таблица по этапам</h2></div>
+    <div class="table-wrap"><table id="summary"></table></div>
+  </section>
+
+
+  <section class="block">
+    <div class="block-head"><h2>5.5. Выводы</h2></div>
+    <div class="panel prose" id="conclusions"></div>
+  </section>
+</main>
+<nav id="pager"></nav>
+<footer id="site-footer"></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.17.0/dist/tf.min.js"></script>
+<script src="assets/js/core.js"></script>
+<script src="assets/js/ml.js"></script>
+<script src="assets/js/nn.js"></script>
+<script src="assets/js/scene.js"></script>
+<script src="assets/js/planner.js"></script>
+<script src="assets/js/flight.js"></script>
+<script src="assets/js/slam.js"></script>
+<script src="assets/js/program.js"></script>
+<script src="assets/js/results.js"></script>
+<script src="assets/js/program-tests.js"></script>
+</body>
+</html>

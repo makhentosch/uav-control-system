@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>NDVI и момент съёмки</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Unbounded:wght@500;600&display=swap">
+<link rel="stylesheet" href="assets/css/style.css">
+<style>
+  .pipeline { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0; border: 1px solid var(--line); border-radius: var(--radius); overflow: hidden; background: var(--surface); }
+  .pipeline > div { padding: 12px 14px; border-right: 1px solid var(--line); display: grid; gap: 4px; align-content: start; }
+  .pipeline > div:last-child { border-right: 0; }
+  .pipeline b { font-family: var(--font-mono); font-size: .75rem; color: var(--accent); }
+  .pipeline span { font-size: .84rem; color: var(--muted); }
+  @media (max-width: 860px) { .pipeline { grid-template-columns: minmax(0, 1fr); } .pipeline > div { border-right: 0; border-bottom: 1px solid var(--line); } }
+  .formula { font-family: var(--font-mono); font-size: 1.05rem; padding: 10px 14px; background: var(--surface-2); border-radius: 8px; text-align: center; }
+  .scalebar { height: 12px; border-radius: 3px; background: linear-gradient(90deg, rgb(165,0,38), rgb(244,109,67), rgb(254,224,139), rgb(102,189,99), rgb(0,104,55)); }
+  .scale-lbl { display: flex; justify-content: space-between; font-family: var(--font-mono); font-size: .72rem; color: var(--muted); }
+</style>
+</head>
+<body>
+<script>window.PAGE_ID = 'ndvi';</script>
+<header id="site-header"></header>
+<div class="wrap page-hero">
+  <div class="eyebrow">Анализ NDVI (рисунок 3)</div>
+  <h1>Интеллектуальное управление моментом съёмки на основе анализа NDVI и признаков фитостресса</h1>
+  <p class="lead">Сначала индекс рассчитывается по картинке: по фото поля из рисунка 3 или по своему снимку. Затем на модели поля показан полный цикл. Мультиспектральная камера даёт каналы Red (650 нм) и NIR (860 нм). По ним вычисляется вегетационный индекс NDVI, модель Random Forest классифицирует фитостресс, а правило принятия решения включает детальную съёмку только над зонами, где NDVI ниже порога и есть признаки стресса. Остальные зоны дрон пролетает без съёмки, что экономит память, заряд и время обработки.</p>
+</div>
+
+<main class="wrap">
+  <div class="pipeline">
+    <div><b>01</b><strong>Мультиспектральная камера</strong><span>Каналы Green, Red, RedEdge, NIR</span></div>
+    <div><b>02</b><strong>Сбор данных</strong><span>Кадр 1 Гц, калибровка по панели отражения</span></div>
+    <div><b>03</b><strong>Расчёт NDVI</strong><span>(NIR − Red) / (NIR + Red), диапазон −1…1</span></div>
+    <div><b>04</b><strong>Классификация фитостресса</strong><span>Random Forest по NDVI, каналам и текстуре</span></div>
+    <div><b>05</b><strong>Принятие решения</strong><span>NDVI &lt; порог и есть стресс → съёмка</span></div>
+  </div>
+
+  <section class="block" id="photo">
+    <div class="block-head"><h2>1. Расчёт NDVI по картинке</h2><p>По умолчанию берутся фото пшеницы из рисунка 3. Для обычной RGB-фотографии вычисляется видимый аналог NDVI — индекс GRVI = (G − R)/(G + R). Для камеры с NIR-фильтром и для пары снимков Red + NIR считается настоящий NDVI. Снимок делится на 16 зон, и для каждой проверяется условие рисунка 3: индекс ниже порога и есть признаки стресса → съёмка.</p></div>
+    <div class="panel">
+      <div class="controls">
+        <div class="field"><span>Снимок</span><div class="seg" id="p-sample">
+          <button type="button" data-value="field" aria-pressed="true">Поле (рис. 3)</button>
+          <button type="button" data-value="stress" aria-pressed="false">Подозрение на стресс (рис. 3)</button>
+        </div></div>
+        <div class="field" id="p-file-wrap"><span>Или свой снимок</span><input type="file" id="p-file" accept="image/*"></div>
+        <div class="field"><span>Тип снимка</span><select id="p-mode">
+          <option value="rgb" selected>RGB-фото → GRVI (видимый аналог NDVI)</option>
+          <option value="ngb">Камера NGB (NIR в канале R) → NDVI</option>
+          <option value="pair">Пара снимков Red + NIR → NDVI</option>
+        </select></div>
+        <div class="field"><div class="field-row"><span>Порог индекса</span><output id="p-thr-out"></output></div><input type="range" id="p-thr" min="-0.1" max="0.05" step="0.005" value="-0.04"></div>
+      </div>
+      <div class="controls" id="pair-inputs" hidden>
+        <label class="field">Снимок в канале Red<input type="file" id="p-red" accept="image/*"></label>
+        <label class="field">Снимок в канале NIR<input type="file" id="p-nir" accept="image/*"></label>
+      </div>
+      <div class="grid-2">
+        <div class="canvas-box"><canvas id="p-src"></canvas><div class="canvas-cap" id="p-src-cap"></div></div>
+        <div class="canvas-box"><canvas id="p-idx"></canvas><div class="canvas-cap"><div class="scalebar" style="margin-top:4px"></div><div class="scale-lbl"><span id="p-scale-lo"></span><span id="p-scale-mid"></span><span id="p-scale-hi"></span></div><span id="p-cap"></span></div></div>
+      </div>
+      <div class="metrics" id="p-metrics"></div>
+      <p class="note" id="p-decision"></p>
+      <div class="grid-2">
+        <div><h3>Распределение индекса по пикселям</h3><div class="chart-box short"><canvas id="p-hist"></canvas></div></div>
+        <div><h3>Сравнение двух фото из рисунка 3</h3><div class="table-wrap"><table id="p-compare"></table></div></div>
+      </div>
+      <div class="analysis" id="p-analysis"></div>
+    </div>
+  </section>
+
+  <div class="block-head"><h2>2. Модель мультиспектральной съёмки поля</h2><p>Полный цикл рисунка 3 на синтетическом поле с известной разметкой: каналы Red и NIR, расчёт NDVI, классификация фитостресса Random Forest и решение о съёмке по 48 зонам.</p></div>
+  <section class="block">
+    <div class="panel">
+      <div class="controls">
+        <button class="btn ghost" id="new" type="button">Новое поле</button>
+        <div class="field"><div class="field-row"><span>Сила засухи</span><output id="drought-out"></output></div><input type="range" id="drought" min="0" max="1" step="0.05" value="0.5"></div>
+        <div class="field"><div class="field-row"><span>Порог NDVI</span><output id="thr-out"></output></div><input type="range" id="thr" min="0.3" max="0.8" step="0.01" value="0.7"></div>
+        <div class="field"><div class="field-row"><span>Мин. доля стресса в зоне</span><output id="share-out"></output></div><input type="range" id="share" min="0.05" max="0.6" step="0.05" value="0.2"></div>
+      </div>
+      <div class="formula">NDVI = (NIR − Red) / (NIR + Red)</div>
+      <div class="grid-4">
+        <div class="canvas-box"><canvas id="c-red"></canvas><div class="canvas-cap">Канал Red, 650 нм</div></div>
+        <div class="canvas-box"><canvas id="c-nir"></canvas><div class="canvas-cap">Канал NIR, 860 нм</div></div>
+        <div class="canvas-box"><canvas id="c-ndvi"></canvas><div class="canvas-cap">NDVI<div class="scalebar" style="margin-top:4px"></div><div class="scale-lbl"><span>0,1</span><span>0,45</span><span>0,8</span></div></div></div>
+        <div class="canvas-box"><canvas id="c-cls"></canvas><div class="canvas-cap">Классификация фитостресса (RF)</div></div>
+      </div>
+      <div class="legend"><span><i style="background:#1a9850"></i>Здоровые посевы</span><span><i style="background:#fee08b"></i>Умеренный стресс</span><span><i style="background:#d73027"></i>Сильный стресс</span><span><i style="background:#8c6d4f"></i>Почва</span></div>
+      <div class="metrics" id="metrics"></div>
+    </div>
+  </section>
+
+  <section class="block">
+    <div class="block-head"><h2>Принятие решения о съёмке</h2><p>Поле разбито на 48 зон (8 × 6). Для каждой зоны вычисляются средний NDVI и доля пикселей со стрессом по классификатору. Дрон пролетает зоны «змейкой» и включает детальную съёмку только при выполнении условия.</p></div>
+    <div class="panel">
+      <div class="controls"><button class="btn" id="fly" type="button">Пролёт с принятием решений</button><span class="small muted" id="fly-state"></span></div>
+      <div class="split">
+        <div class="canvas-box"><canvas id="c-dec"></canvas></div>
+        <div style="display:grid;gap:12px;min-width:0">
+          <div class="metrics" id="dec-metrics"></div>
+          <div class="log" id="log" style="height:220px"></div>
+        </div>
+      </div>
+      <div class="analysis" id="analysis"></div>
+    </div>
+  </section>
+
+  <section class="block">
+    <div class="grid-3">
+      <div class="panel flat"><h3>Гистограмма NDVI по классам</h3><div class="chart-box"><canvas id="hist"></canvas></div></div>
+      <div class="panel flat"><h3>Пространство Red–NIR</h3><div class="chart-box"><canvas id="rednir"></canvas></div></div>
+      <div class="panel flat"><h3>Спектры отражения</h3><div class="chart-box"><canvas id="spectra"></canvas></div></div>
+    </div>
+    <div class="grid-2">
+      <div class="panel flat"><h3>Качество классификатора фитостресса (тестовые пиксели)</h3><div class="table-wrap"><table id="conf"></table></div></div>
+      <div class="panel flat prose"><h3>Почему NDVI работает</h3><p>Хлорофилл здорового листа поглощает красный свет (низкое Red), а клеточная структура мезофилла сильно отражает ближний ИК (высокое NIR). При засухе и болезнях хлорофилл разрушается, Red растёт, NIR падает, и NDVI снижается раньше, чем изменения становятся видны глазу. Почва имеет близкие Red и NIR, поэтому её NDVI около 0,1.</p><p>Одного порога NDVI недостаточно: так поздняя фаза созревания путается со стрессом. Поэтому классификатор учитывает ещё неоднородность (текстуру) NDVI в окрестности и отношение каналов.</p></div>
+    </div>
+  </section>
+
+</main>
+<nav id="pager"></nav>
+<footer id="site-footer"></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="assets/js/core.js"></script>
+<script src="assets/js/ml.js"></script>
+<script src="assets/js/ndvi.js"></script>
+<script src="assets/js/ndvi-photo.js"></script>
+</body>
+</html>

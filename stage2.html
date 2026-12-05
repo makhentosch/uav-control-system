@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Этап 2 · Генерация траектории</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&family=Unbounded:wght@500;600&display=swap">
+<link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+<script>window.PAGE_ID = 'stage2';</script>
+<header id="site-header"></header>
+<div class="wrap page-hero">
+  <div class="eyebrow">Этап 2 из 7</div>
+  <h1>Генерация траектории: круговая, «восьмёрка», произвольная</h1>
+  <p class="lead">Расчёт наиболее эффективного маршрута БПЛА над опытным полем 1000 × 800 м (80 га) в районе пос. Шортанды. На поле есть лесополоса, ангар, линия ЛЭП и запретная зона. Перелёты между точками строит алгоритм A* по сетке занятости с запасом безопасности, порядок обхода точек оптимизируется эвристикой 2-opt.</p>
+  <ul class="task-list"><li>Применение алгоритмов ИИ (A*, 2-opt)</li><li>Учёт препятствий</li><li>Определение оптимального пути</li></ul>
+</div>
+
+<main class="wrap">
+  <section class="block">
+    <div class="panel">
+      <div class="controls">
+        <div class="seg" id="mode">
+          <button type="button" data-value="circle" aria-pressed="false">Круговая</button>
+          <button type="button" data-value="eight" aria-pressed="false">Восьмёрка</button>
+          <button type="button" data-value="free" aria-pressed="true">Произвольная (A*)</button>
+          <button type="button" data-value="cover" aria-pressed="false">Покрытие поля</button>
+        </div>
+        <div class="field"><div class="field-row"><span>Размер фигуры</span><output id="size-out"></output></div><input type="range" id="size" min="40" max="200" step="10" value="110"></div>
+        <div class="field"><div class="field-row"><span>Запас до препятствий</span><output id="margin-out"></output></div><input type="range" id="margin" min="0" max="40" step="5" value="15"></div>
+        <div class="field"><div class="field-row"><span>Крейсерская скорость</span><output id="vel-out"></output></div><input type="range" id="vel" min="4" max="16" value="10"></div>
+        <button class="btn ghost" id="clear" type="button">Очистить точки</button>
+        <button class="btn ghost" id="preset" type="button">Пример точек</button>
+      </div>
+      <p class="small muted" id="hint"></p>
+      <div class="split">
+        <div class="canvas-box"><canvas id="map"></canvas>
+          <div class="legend" style="margin-top:6px"><span><i style="background:#0e6a86"></i>Траектория</span><span><i style="background:rgba(14,106,134,.25)"></i>Узлы, раскрытые A*</span><span><i style="background:#e4572e"></i>Точки маршрута</span><span><i style="background:#d62828"></i>Конфликт с препятствием</span></div>
+        </div>
+        <div style="display:grid;gap:12px;min-width:0">
+          <div class="metrics" id="metrics"></div>
+          <div class="table-wrap"><table id="cmp"></table></div>
+          <div class="analysis" id="analysis"></div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="block">
+    <div class="block-head"><h2>Как строится маршрут</h2></div>
+    <div class="grid-3">
+      <div class="panel flat prose"><h3>1. Сетка занятости</h3><p>Карта делится на клетки 10 × 10 м (100 × 80 клеток). Клетка занята, если ближе заданного запаса к препятствию или лежит в запретной зоне.</p></div>
+      <div class="panel flat prose"><h3>2. Поиск A*</h3><p>Оценка f(n) = g(n) + h(n): g — пройденный путь, h — октильная эвристика до цели. Эвристика допустима, поэтому найденный путь кратчайший. При этом раскрывается в разы меньше узлов, чем у алгоритма Дейкстры.</p></div>
+      <div class="panel flat prose"><h3>3. Сглаживание</h3><p>Лишние узлы удаляются проверкой прямой видимости, затем углы скругляются методом Чайкина. Дрону не нужно тормозить на каждом повороте сетки.</p></div>
+    </div>
+    <div class="grid-3">
+      <div class="panel flat prose"><h3>Круговая</h3><p>x = x<sub>c</sub> + R·cos t, y = y<sub>c</sub> + R·sin t. Облёт объекта с постоянным креном: осмотр опоры ЛЭП, ангара.</p></div>
+      <div class="panel flat prose"><h3>Восьмёрка (лемниската Жероно)</h3><p>x = A·sin t, y = A·sin t·cos t. Смена направления виража: калибровка магнитометра и проверка регулятора на этапе 3.</p></div>
+      <div class="panel flat prose"><h3>Покрытие поля</h3><p>Галсы «змейкой» с шагом w = 2H·tg(FOV/2)·(1 − перекрытие). Обеспечивает сплошную съёмку участка для NDVI.</p></div>
+    </div>
+    <details>
+      <summary>Код на Python: A* по сетке занятости</summary>
+      <div class="inner"><pre class="code">import heapq, math
+
+def astar(grid, start, goal):
+    """grid[y][x] == 1 — занято; 8-связность, октильная эвристика."""
+    h = lambda a: (lambda dx, dy: max(dx, dy) + (math.sqrt(2) - 1) * min(dx, dy))(abs(a[0]-goal[0]), abs(a[1]-goal[1]))
+    open_, g, came = [(h(start), start)], {start: 0.0}, {}
+    while open_:
+        _, cur = heapq.heappop(open_)
+        if cur == goal:
+            path = [cur]
+            while cur in came: cur = came[cur]; path.append(cur)
+            return path[::-1]
+        for dx in (-1, 0, 1):
+            for dy in (-1, 0, 1):
+                nx, ny = cur[0] + dx, cur[1] + dy
+                if (dx or dy) and 0 &lt;= ny &lt; len(grid) and 0 &lt;= nx &lt; len(grid[0]) and not grid[ny][nx]:
+                    if dx and dy and (grid[cur[1]][nx] or grid[ny][cur[0]]): continue   # без срезания углов
+                    ng = g[cur] + math.hypot(dx, dy)
+                    if ng &lt; g.get((nx, ny), 1e18):
+                        g[(nx, ny)], came[(nx, ny)] = ng, cur
+                        heapq.heappush(open_, (ng + h((nx, ny)), (nx, ny)))
+    return None</pre><p class="small muted">Полный скрипт с генерацией фигур: <code>python/stage2_trajectory.py</code>.</p></div>
+    </details>
+  </section>
+</main>
+<nav id="pager"></nav>
+<footer id="site-footer"></footer>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script src="assets/js/core.js"></script>
+<script src="assets/js/planner.js"></script>
+<script src="assets/js/stage2.js"></script>
+</body>
+</html>
